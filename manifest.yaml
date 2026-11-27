@@ -1,0 +1,117 @@
+version: 1
+
+# 本地档案目录选择规则（跨平台）
+archive_root:
+  windows:
+    preferred: "D:\\ai-profile"
+    fallback: "C:\\ai-profile"
+    rule: "If D:\\ drive exists, use D:\\ai-profile; otherwise use C:\\ai-profile"
+  macos: "~/ai-profile"
+  linux: "~/ai-profile"
+
+# 默认本地代理（Clash Verge Rev 默认混合端口）
+proxy:
+  url: "http://127.0.0.1:7897"
+  no_proxy: "localhost,127.0.0.1,::1"
+  chromium_bypass_list: "localhost;127.0.0.1;<local>"
+
+# 客户端官方下载源（方案 A：始终从官方源安装，不把安装包存入 Git）
+clients:
+  clash_verge_rev:
+    name: "Clash Verge Rev"
+    required_first: true
+    official_repo: "https://github.com/clash-verge-rev/clash-verge-rev"
+    releases_url: "https://github.com/clash-verge-rev/clash-verge-rev/releases/latest"
+    install_hints:
+      windows: "winget install ClashVergeRev.ClashVergeRev  # 或从 Releases 下载 x64-setup.exe"
+      macos: "brew install --cask clash-verge-rev           # 或从 Releases 下载 .dmg"
+      linux: "从 Releases 下载对应架构的 .deb / .rpm / .AppImage"
+    config_dir:
+      windows: "%APPDATA%\\io.github.clash-verge-rev.clash-verge-rev"
+      macos: "~/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev"
+      linux: "~/.config/io.github.clash-verge-rev.clash-verge-rev"
+    sync_files:
+      - src: "configs/clash/Merge.yaml"
+        dst: "profiles/Merge.yaml"
+        mode: "copy_with_backup"
+      - src: "configs/clash/Script.js"
+        dst: "profiles/Script.js"
+        mode: "copy_with_backup"
+      - src: "configs/clash/dns_config.yaml"
+        dst: "dns_config.yaml"
+        mode: "copy_with_backup"
+    never_sync:
+      - "profiles.yaml"
+      - "profiles/*.yaml (除 Merge.yaml 外的订阅文件)"
+      - "verge.yaml"
+
+  orca:
+    name: "Orca"
+    official_repo: "https://github.com/stablyai/orca"
+    releases_url: "https://github.com/stablyai/orca/releases/latest"
+    config_dir:
+      windows: "%APPDATA%\\orca\\antigravity-chat\\config"
+      macos: "~/Library/Application Support/orca/antigravity-chat/config"
+      linux: "~/.config/orca/antigravity-chat/config"
+    links:
+      rules_dir: "rules"
+      skills_dir: "skills"
+
+  antigravity:
+    name: "Antigravity"
+    official_url: "https://antigravity.google"
+    config_dir:
+      windows: "%USERPROFILE%\\.gemini\\config"
+      macos: "~/.gemini/config"
+      linux: "~/.gemini/config"
+    links:
+      rules_dir: "rules"
+      skills_dir: "skills"
+    merge_json:
+      - src: "configs/antigravity/config.portable.json"
+        dst: "config.json"
+    template_json:
+      - src: "configs/antigravity/mcp_config.template.json"
+        dst: "mcp_config.json"
+    proxy_launcher:
+      spec: "configs/antigravity/proxy-launch.yaml"
+      windows_shortcut: "%USERPROFILE%\\Desktop\\Antigravity (Proxy).lnk"
+      windows_cmd: "%LOCALAPPDATA%\\AntigravityProxy\\launch.cmd"
+      macos_launcher: "~/Applications/Antigravity (Proxy).command"
+      linux_desktop: "~/.local/share/applications/antigravity-proxy.desktop"
+
+  magpie:
+    name: "Magpie"
+    official_url: "https://usemagpie.ai"
+    config_dir:
+      windows: "%USERPROFILE%\\.config\\magpie"
+      macos: "~/.config/magpie"
+      linux: "~/.config/magpie"
+    merge_json:
+      - src: "configs/magpie/settings.portable.json"
+        dst: "settings.json"
+    copy_files:
+      - src: "configs/magpie/plugins.json"
+        dst: "plugins.json"
+    never_sync:
+      - "providers.json"
+      - "logins.json"
+      - "plugin-auth.json"
+      - "codex-portable.json"
+      - "gateway.json"
+
+  claude_code:
+    name: "Claude Code (可选 / 后续安装随时重跑脚本映射)"
+    optional: true
+    official_url: "https://docs.anthropic.com/en/docs/claude-code"
+    install_hints:
+      all: "npm install -g @anthropic-ai/claude-code"
+    config_dir:
+      windows: "%USERPROFILE%\\.claude"
+      macos: "~/.claude"
+      linux: "~/.claude"
+    links:
+      skills_dir: "skills"
+      rules_file:
+        src: "rules/AGENTS.md"
+        dst: "CLAUDE.md"

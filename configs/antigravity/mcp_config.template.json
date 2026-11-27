@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "magpie-artifacts": {
+      "command": "{{MAGPIE_BIN}}",
+      "args": [
+        "mcp",
+        "artifacts"
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+# Profile Enhancement Merge Template for Clash Verge
+
+profile:
+  store-selected: true
+
+# Keep loopback off the proxy: local tools (magpie on 127.0.0.1:3425) are
+# unreachable from a remote node. Only effective in rule mode; global mode
+# ignores rules entirely.
+prepend-rules:
+  - 'IP-CIDR,127.0.0.0/8,DIRECT,no-resolve'
+  - 'IP-CIDR6,::1/128,DIRECT,no-resolve'
+  - 'DOMAIN-SUFFIX,localhost,DIRECT'

@@ -1,0 +1,14 @@
+{
+  "theme": "system",
+  "lang": "system",
+  "tray": "panel",
+  "currency": "usd",
+  "checkinAt": "09:00",
+  "updateEvery": 360,
+  "trayUsageEvery": 3,
+  "quotaLeft": true,
+  "textSize": 110,
+  "ownModelsHidden": [
+    "claude"
+  ]
+}

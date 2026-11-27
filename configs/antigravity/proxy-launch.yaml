@@ -1,0 +1,16 @@
+# Antigravity dedicated proxy launch specification
+# Scripts read/mirror these values to generate OS-specific launchers.
+proxy:
+  url: "http://127.0.0.1:7897"
+  no_proxy: "localhost,127.0.0.1,::1"
+  chromium_bypass_list: "localhost;127.0.0.1;<local>"
+
+env:
+  HTTP_PROXY: "http://127.0.0.1:7897"
+  HTTPS_PROXY: "http://127.0.0.1:7897"
+  ALL_PROXY: "http://127.0.0.1:7897"
+  NO_PROXY: "localhost,127.0.0.1,::1"
+
+args:
+  - "--proxy-server=http://127.0.0.1:7897"
+  - "--proxy-bypass-list=localhost;127.0.0.1;<local>"

@@ -1,0 +1,19 @@
+{
+  "plugins": [
+    {
+      "spec": "@magpie-community/opencode-workbuddy-auth@latest"
+    },
+    {
+      "spec": "@magpie-community/opencode-kiro-auth@latest"
+    },
+    {
+      "spec": "@magpie-community/agent-agy@latest"
+    },
+    {
+      "spec": "@magpie-community/opencode-agy-cli-auth@latest"
+    },
+    {
+      "spec": "@magpie-community/opencode-cursor-auth@latest"
+    }
+  ]
+}
