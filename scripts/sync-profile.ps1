@@ -25,7 +25,6 @@ $ErrorActionPreference = 'Stop'
 $ProfileRoot = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path
 $SkillsSrc   = Join-Path $ProfileRoot 'skills'
 $RulesSrc    = Join-Path $ProfileRoot 'rules'
-$AgentsSrc   = Join-Path $RulesSrc 'AGENTS.md'
 $Timestamp   = Get-Date -Format 'yyyyMMdd-HHmmss'
 
 Write-Host "=== AI Profile Sync (Windows) ===" -ForegroundColor Cyan
@@ -277,8 +276,13 @@ Write-Host "[3/5] Claude Code" -ForegroundColor White
 $claudeDir = Join-Path $env:USERPROFILE '.claude'
 $claudeCmd = Get-Command claude -ErrorAction SilentlyContinue
 if ($IncludeClaude -or (Test-Path -LiteralPath $claudeDir) -or $claudeCmd) {
+  Ensure-DirJunction (Join-Path $claudeDir 'rules') $RulesSrc
   Ensure-DirJunction (Join-Path $claudeDir 'skills') $SkillsSrc
-  Sync-FileWithBackup $AgentsSrc (Join-Path $claudeDir 'CLAUDE.md')
+  $legacyClaudeMd = Join-Path $claudeDir 'CLAUDE.md'
+  if (Test-Path -LiteralPath $legacyClaudeMd) {
+    Write-Host "  [MIGRATE] Legacy $legacyClaudeMd found; moving aside to avoid duplicate loading with rules/" -ForegroundColor Yellow
+    Backup-ItemIfExists $legacyClaudeMd
+  }
 } else {
   Write-Host "  [SKIP]    Claude Code not detected. Re-run this script after installing Claude, or pass -IncludeClaude." -ForegroundColor DarkGray
 }

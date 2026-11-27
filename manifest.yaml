@@ -111,10 +111,8 @@ clients:
       macos: "~/.claude"
       linux: "~/.claude"
     links:
+      rules_dir: "rules"
       skills_dir: "skills"
-      rules_file:
-        src: "rules/AGENTS.md"
-        dst: "CLAUDE.md"
 
 # 本地外挂项目记忆库（框架与模板随仓库同步，具体项目记忆仅留本机不入 Git）
 memorysearch:

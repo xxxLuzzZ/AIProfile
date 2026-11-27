@@ -28,7 +28,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 SKILLS_SRC="$PROFILE_ROOT/skills"
 RULES_SRC="$PROFILE_ROOT/rules"
-AGENTS_SRC="$RULES_SRC/AGENTS.md"
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 OS_NAME="$(uname -s)"
 
@@ -271,8 +270,20 @@ fi
 # 3. Claude Code
 echo "[3/5] Claude Code"
 if [[ "$INCLUDE_CLAUDE" -eq 1 || -d "$HOME/.claude" ]] || command -v claude >/dev/null 2>&1; then
+  ensure_symlink "$HOME/.claude/rules" "$RULES_SRC"
   ensure_symlink "$HOME/.claude/skills" "$SKILLS_SRC"
-  ensure_symlink "$HOME/.claude/CLAUDE.md" "$AGENTS_SRC"
+  LEGACY_CLAUDE_MD="$HOME/.claude/CLAUDE.md"
+  if [[ -L "$LEGACY_CLAUDE_MD" && "$(readlink "$LEGACY_CLAUDE_MD")" == "$RULES_SRC/AGENTS.md" ]]; then
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+      echo "  [DRY-RUN] Remove legacy symlink: $LEGACY_CLAUDE_MD"
+    else
+      rm "$LEGACY_CLAUDE_MD"
+      echo "  [CLEAN]   Removed legacy symlink: $LEGACY_CLAUDE_MD"
+    fi
+  elif [[ -e "$LEGACY_CLAUDE_MD" || -L "$LEGACY_CLAUDE_MD" ]]; then
+    echo "  [MIGRATE] Legacy $LEGACY_CLAUDE_MD found; moving aside to avoid duplicate loading with rules/"
+    backup_if_exists "$LEGACY_CLAUDE_MD"
+  fi
 else
   echo "  [SKIP]    Claude Code not detected. Re-run after installing Claude, or pass --include-claude."
 fi

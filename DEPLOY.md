@@ -70,7 +70,7 @@ git clone <本仓库地址> <PROFILE_ROOT>
 
 脚本会自动完成以下全部工作：
 - 将 `<PROFILE_ROOT>/skills` 统一映射到 Antigravity、Orca（及已安装或指定的 Claude Code）；
-- 将 `<PROFILE_ROOT>/rules`（含 `AGENTS.md`）统一映射到 Antigravity、Orca，并将 `AGENTS.md` 同步为 Claude Code 的 `~/.claude/CLAUDE.md`；
+- 将 `<PROFILE_ROOT>/rules`（含 `AGENTS.md`）统一映射到 Antigravity、Orca 和 Claude Code（`~/.claude/rules`）；
 - 深度合并 Antigravity 与 Magpie 的无敏感通用配置（保留本机已有字段不覆盖）；
 - 自动定位本机 Magpie 可执行文件路径，生成 Antigravity 的 `mcp_config.json`；
 - 生成当前系统专属的 **Antigravity 单独代理启动器**：

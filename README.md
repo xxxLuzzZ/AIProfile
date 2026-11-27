@@ -27,7 +27,7 @@
 
 ## 以后新装了 Claude Code 怎么办？
 
-直接重跑一次脚本，自动把统一 `skills/` 和 `AGENTS.md`（映射为 `CLAUDE.md`）挂上去：
+直接重跑一次脚本，自动把统一 `rules/` 和 `skills/` 挂上去：
 - Windows：`.\scripts\sync-profile.ps1 -SkipConfigs`（或加 `-IncludeClaude` 提前预挂）
 - macOS / Linux：`./scripts/sync-profile.sh --skip-configs`（或加 `--include-claude`）
 
