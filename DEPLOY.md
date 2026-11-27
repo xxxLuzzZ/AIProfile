@@ -13,7 +13,7 @@
    - **macOS / Linux**：目录和文件统一用 `ln -s` 软链接。
 4. **绝对零密钥原则**：
    - 严禁读取、复制或提交任何 API Key、OAuth Token、账号文件、机场订阅或公司内部规则。
-   - 严禁触碰 `providers.json`、`logins.json`、`plugin-auth.json`、`oauth_creds.json`、`google_accounts.json`、`profiles.yaml`、`*.db`、`*.enc`、`*.key`。
+   - 严禁提交 `memorysearch/PROJECTS.md` 与 `memorysearch/projects/*`（本机项目记忆可能含公司内部信息，已由 `.gitignore` 隔离）；严禁触碰 `providers.json`、`logins.json`、`plugin-auth.json`、`oauth_creds.json`、`google_accounts.json`、`profiles.yaml`、`*.db`、`*.enc`、`*.key`。
    - 任何时候准备向 Git 提交改动前，**必须先运行 `scripts/check-secrets.ps1`（Win）或 `scripts/check-secrets.sh`（Mac/Linux）**，审计不通过严禁提交。
 
 ---
@@ -79,11 +79,20 @@ git clone <本仓库地址> <PROFILE_ROOT>
   - Linux：`~/.local/bin/antigravity-proxy` + `~/.local/share/applications/antigravity-proxy.desktop`
 - 将 Clash 的通用覆写规则（`Merge.yaml`、`Script.js`、`dns_config.yaml`）同步到 Clash Verge Rev 目录（绝不碰订阅文件）。
 
+### 第 3.5 步：本地项目记忆库（`memorysearch`）初始化（可选）
+1. 确认 `<PROFILE_ROOT>/memorysearch` 存在（规则与档案根目录一致：Windows 有 D 盘为 `D:\ai-profile\memorysearch`，无 D 盘为 `C:\ai-profile\memorysearch`，macOS/Linux 为 `~/ai-profile/memorysearch`）。
+2. 如用户需要启用语义检索（`bash scripts/mem.sh search / index`），检查共享虚拟环境 `~/.memsearch-env` 是否已安装 `memsearch[onnx]`；若未安装，询问用户是否现在创建：
+   - Windows：`python -m venv "$HOME/.memsearch-env"` 后用 `"$HOME/.memsearch-env/Scripts/python.exe" -m pip install "memsearch[onnx]"`
+   - macOS / Linux：`python3 -m venv "$HOME/.memsearch-env"` 后用 `"$HOME/.memsearch-env/bin/python" -m pip install "memsearch[onnx]"`
+   - 注：国内环境模型下载默认走 `HF_ENDPOINT=https://hf-mirror.com`（已在 `mem.sh` 中内置）；如果只用 `handoff.md` + `mem.sh grep`，可先跳过安装。
+3. 核对 `memorysearch/PROJECTS.md` 和 `memorysearch/projects/` 仍处于 `.gitignore` 忽略状态，避免后续接入公司项目时误推到 GitHub。
+
 ### 第 4 步：部署后验收自检
 执行以下检查并向用户汇报结果：
 1. 核对 Antigravity / Orca /（Claude Code）的 `skills` 与 `rules` 链接均指向 `<PROFILE_ROOT>` 且可正常列出内容。
 2. 核对 Antigravity 代理启动器已生成，代理地址与 `NO_PROXY` 列表符合 `configs/antigravity/proxy-launch.yaml`。
-3. 提醒用户手动完成敏感项恢复（本仓库故意不包含）：
+3. 核对 memorysearch/BOOT.md 可访问且 memorysearch/projects/ 未被 Git 跟踪。
+4. 提醒用户手动完成敏感项恢复（本仓库故意不包含）：
    - 在 Clash Verge Rev 中通过 WebDAV 或个人密码管理器恢复订阅；
    - 在 Orca / Antigravity 中登录账号；
    - 在 Magpie 中登录或填写自己的模型 Provider Key。

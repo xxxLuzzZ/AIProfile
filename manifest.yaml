@@ -115,3 +115,23 @@ clients:
       rules_file:
         src: "rules/AGENTS.md"
         dst: "CLAUDE.md"
+
+# 本地外挂项目记忆库（框架与模板随仓库同步，具体项目记忆仅留本机不入 Git）
+memorysearch:
+  root:
+    windows:
+      preferred: "D:\\ai-profile\\memorysearch"
+      fallback: "C:\\ai-profile\\memorysearch"
+      rule: "与 archive_root 一致：有 D:\\ 盘用 D:\\ai-profile\\memorysearch，否则用 C:\\ai-profile\\memorysearch"
+    macos: "~/ai-profile/memorysearch"
+    linux: "~/ai-profile/memorysearch"
+  entry_for_ai: "memorysearch/BOOT.md"
+  entry_for_human: "memorysearch/START_HERE.md"
+  local_only_ignored:
+    - "memorysearch/PROJECTS.md"
+    - "memorysearch/projects/*"
+  optional_semantic_env:
+    shared_venv: "~/.memsearch-env"
+    install_windows: 'python -m venv "$HOME/.memsearch-env" && "$HOME/.memsearch-env/Scripts/python.exe" -m pip install "memsearch[onnx]"'
+    install_unix: 'python3 -m venv "$HOME/.memsearch-env" && "$HOME/.memsearch-env/bin/python" -m pip install "memsearch[onnx]"'
+    hf_mirror: "https://hf-mirror.com"
