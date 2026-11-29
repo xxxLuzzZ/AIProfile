@@ -12,13 +12,13 @@
 先用你自己备份在网盘/U 盘里的 **Clash Verge Rev** 安装包完成安装并开启代理（默认 `http://127.0.0.1:7897`）。
 
 ### 2. 拉取档案到标准目录
-- **Windows（有 D 盘）**：`git clone <你的仓库地址> D:\ai-profile`
-- **Windows（无 D 盘）**：`git clone <你的仓库地址> C:\ai-profile`
-- **macOS / Linux**：`git clone <你的仓库地址> ~/ai-profile`
+- **Windows（有 D 盘）**：`git clone https://github.com/xxxLuzzZ/AIProfile.git D:\ai-profile`
+- **Windows（无 D 盘）**：`git clone https://github.com/xxxLuzzZ/AIProfile.git C:\ai-profile`
+- **macOS / Linux**：`git clone https://github.com/xxxLuzzZ/AIProfile.git ~/ai-profile`
 
 ### 3. 交给任意 AI 一键部署（或手动跑脚本）
 - **交给 AI**：把 `DEPLOY.md`（本地路径或 GitHub Raw 链接）发给任意支持终端的 AI，说一句：
-  > “请阅读 `DEPLOY.md` 并帮我部署当前电脑的 AI 环境。”
+  > 请读取 `https://raw.githubusercontent.com/xxxLuzzZ/AIProfile/main/DEPLOY.md` ，按里面的模式 A 帮我检查并部署当前电脑的 AI 环境。
 - **或直接运行映射脚本**：
   - Windows：`.\scripts\sync-profile.ps1`
   - macOS / Linux：`./scripts/sync-profile.sh`
@@ -45,3 +45,16 @@ git add .
 git commit -m "chore: update skills and configs"
 git push
 ```
+
+---
+
+## 常用工具脚本速查
+
+| 场景 | Windows (PowerShell) | macOS / Linux |
+| :--- | :--- | :--- |
+| **AI 环境体检**（查 Node / Python / Git / 代理 / 客户端） | `.\scripts\check-env.ps1 -CheckNetwork` | `./scripts/check-env.sh --check-network` |
+| **列出 Orca 运行时直链**（Claude / Codex / Antigravity） | `.\scripts\install-orca-runtimes.ps1 -ShowUrls` | `./scripts/install-orca-runtimes.sh --show-urls` |
+| **高速下载 Orca 运行时**（支持 `aria2c` 8 线程 / 代理） | `.\scripts\install-orca-runtimes.ps1 -Agent all` | `./scripts/install-orca-runtimes.sh --agent all` |
+| **离线导入已下载的包**（自动生成 `.install-complete.json`） | `.\scripts\install-orca-runtimes.ps1 -Agent claude -LocalFile <路径>` | `./scripts/install-orca-runtimes.sh --agent claude --local-file <路径>` |
+| **一键挂载 Skills/Rules 与配置** | `.\scripts\sync-profile.ps1` | `./scripts/sync-profile.sh` |
+| **推送前防泄露扫描** | `.\scripts\check-secrets.ps1` | `./scripts/check-secrets.sh` |

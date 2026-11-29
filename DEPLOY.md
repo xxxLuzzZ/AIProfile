@@ -20,7 +20,7 @@
 
 ## 模式 A：新电脑一键部署（Bootstrap）
 
-当用户给你本文件地址，或让你在本地部署个人 AI 环境时，按以下 5 步依次执行：
+当用户给你本文件地址，或让你在本地部署个人 AI 环境时，按以下 6 步依次执行：
 
 ### 第 0 步：确定本地档案目录并拉取仓库
 按当前操作系统确定统一档案根目录 `<PROFILE_ROOT>`：
@@ -31,37 +31,62 @@
 
 如果当前是通过网页 URL 读取本文件，且本地尚未克隆仓库：
 ```bash
-git clone <本仓库地址> <PROFILE_ROOT>
+git clone https://github.com/xxxLuzzZ/AIProfile.git <PROFILE_ROOT>
 ```
 之后所有脚本与映射均以 `<PROFILE_ROOT>` 为唯一源头，方便用户后续直接 `git pull` / `git push` 更新档案。
 
-### 第 1 步：检查网络代理（Clash Verge Rev）
-1. 测试本地代理端口 `127.0.0.1:7897` 是否连通（若用户改用其他端口，先向用户确认实际端口）。
-2. 若本机尚未安装 Clash Verge Rev，按 `manifest.yaml` 中的官方地址引导或自动下载安装：
-   - 官方仓库：`https://github.com/clash-verge-rev/clash-verge-rev`
-   - Releases：`https://github.com/clash-verge-rev/clash-verge-rev/releases/latest`
-   - Windows 可用 `winget install ClashVergeRev.ClashVergeRev`；macOS 可用 `brew install --cask clash-verge-rev`。
-3. 如用户已自行通过本地备份安装包完成 Clash 破冰并开启代理，直接进入第 2 步。
+### 第 1 步：AI 运行环境体检（必做）
+先运行环境检查脚本，摸清当前电脑缺少哪些基础工具、代理是否连通、客户端与 Orca 运行时状态：
+- Windows（PowerShell）：
+  ```powershell
+  Set-ExecutionPolicy -Scope Process Bypass -Force
+  .\scripts\check-env.ps1 -CheckNetwork
+  ```
+- macOS / Linux：
+  ```bash
+  chmod +x ./scripts/*.sh
+  ./scripts/check-env.sh --check-network
+  ```
+
+检查项覆盖：
+1. **核心必备运行时**：`Git`（Windows 下重点核查是否已有 **Git Bash**，否则 `memorysearch/*.sh` 无法运行）、`Node.js (LTS) + npm/npx`（Skill 安装与 MCP Server 必需）、`Python 3`（注意排查 Windows 下 `WindowsApps\python3.exe` 假占位符）、`curl`、`tar`（Unix 含 `unzip`）、`Git 全局 user.name / user.email`。
+2. **推荐加速工具（可选）**：`uv`（Python MCP `uvx`）、`aria2c`（多线程加速下载 Orca 运行时）、`ripgrep (rg)`。
+3. **本地代理与外网连通性**：测试 `127.0.0.1:7897`（若用户改用其他端口，先向用户确认）以及经代理访问 `api.github.com`、`downloads.claude.ai`、`dl.google.com`。
+4. **已安装 AI 客户端、Orca `agent-runtimes` 完整性、Skills/Rules 挂载状态**。
+
+> **处理方式**：把检查报告展示给用户。若缺少核心依赖（如 Node.js、Python 3、Git）或代理未开启，先按 `manifest.yaml` 中 `environment` 的对应平台命令征求用户同意后补齐：
+> - 若本机尚未安装 **Clash Verge Rev**，引导或从官方源安装：`https://github.com/clash-verge-rev/clash-verge-rev/releases/latest`（Windows `winget install ClashVergeRev.ClashVergeRev`，macOS `brew install --cask clash-verge-rev`）；如用户已通过本地备份包破冰并开启代理，直接进入下一步。
 
 ### 第 2 步：检查并按需下载安装客户端（官方源）
-先检测当前机器上哪些客户端已安装、哪些未安装，列出状态并询问用户需要安装哪几个：
+根据第 1 步体检结果，列出已安装/未安装客户端，询问用户需要安装哪几个：
 - **Orca**：`https://github.com/stablyai/orca/releases/latest`
 - **Antigravity**：`https://antigravity.google`
 - **Magpie**：`https://usemagpie.ai`
-- **Claude Code（可选）**：`npm install -g @anthropic-ai/claude-code`
+- **Claude Code CLI（可选）**：`npm install -g @anthropic-ai/claude-code`
 
 > **注意**：写入客户端配置前，建议先确认对应客户端已关闭，避免客户端退出时把刚写入的配置覆盖回旧状态。
+
+### 第 2.5 步：Orca 托管运行时高速下载 / 离线导入（解决 Orca 内下载慢）
+Orca 内置下载 `claude`、`codex`、`antigravity` 运行时通常较慢。**不要裸拷文件**（Orca 严格校验 `.install-complete.json` 的 SHA-256 与文件字节数），统一使用 `scripts/install-orca-runtimes.*`：
+
+- **仅列出当前系统的官方直链与目标目录**（方便用户用 IDM / 浏览器 / 迅雷等外部工具下载）：
+  - Windows：`.\scripts\install-orca-runtimes.ps1 -ShowUrls`
+  - macOS / Linux：`./scripts/install-orca-runtimes.sh --show-urls`
+- **自动走代理高速下载（检测到 `aria2c` 自动 8 线程，否则 `curl` 断点续传）并自动生成 `.install-complete.json`**：
+  - Windows：`.\scripts\install-orca-runtimes.ps1 -Agent all`（或单个 `-Agent claude` / `codex` / `antigravity`）
+  - macOS / Linux：`./scripts/install-orca-runtimes.sh --agent all`
+- **外部工具下好后的离线导入**（自动解压、校验并生成 `.install-complete.json`）：
+  - Windows：`.\scripts\install-orca-runtimes.ps1 -Agent antigravity -LocalFile "<已下载文件路径>"`
+  - macOS / Linux：`./scripts/install-orca-runtimes.sh --agent antigravity --local-file "<已下载文件路径>"`
 
 ### 第 3 步：运行统一映射与配置脚本
 1. **先做 Dry-Run 演练**，把将要创建的链接、合并的配置和生成的启动器展示给用户：
    - Windows（PowerShell）：
      ```powershell
-     Set-ExecutionPolicy -Scope Process Bypass -Force
      .\scripts\sync-profile.ps1 -DryRun
      ```
    - macOS / Linux：
      ```bash
-     chmod +x ./scripts/sync-profile.sh ./scripts/check-secrets.sh
      ./scripts/sync-profile.sh --dry-run
      ```
 2. 用户确认后，去掉 `-DryRun` / `--dry-run` 正式执行。
@@ -70,7 +95,7 @@ git clone <本仓库地址> <PROFILE_ROOT>
 
 脚本会自动完成以下全部工作：
 - 将 `<PROFILE_ROOT>/skills` 统一映射到 Antigravity、Orca（及已安装或指定的 Claude Code）；
-- 将 `<PROFILE_ROOT>/rules`（含 `AGENTS.md`）统一映射到 Antigravity、Orca 和 Claude Code（`~/.claude/rules`）；
+- 将 `<PROFILE_ROOT>/rules`（含 `AGENTS.md`）统一映射到 Antigravity、Orca，并将 `AGENTS.md` 同步为 Claude Code 的 `~/.claude/CLAUDE.md`；
 - 深度合并 Antigravity 与 Magpie 的无敏感通用配置（保留本机已有字段不覆盖）；
 - 自动定位本机 Magpie 可执行文件路径，生成 Antigravity 的 `mcp_config.json`；
 - 生成当前系统专属的 **Antigravity 单独代理启动器**：
@@ -88,11 +113,13 @@ git clone <本仓库地址> <PROFILE_ROOT>
 3. 核对 `memorysearch/PROJECTS.md` 和 `memorysearch/projects/` 仍处于 `.gitignore` 忽略状态，避免后续接入公司项目时误推到 GitHub。
 
 ### 第 4 步：部署后验收自检
-执行以下检查并向用户汇报结果：
-1. 核对 Antigravity / Orca /（Claude Code）的 `skills` 与 `rules` 链接均指向 `<PROFILE_ROOT>` 且可正常列出内容。
-2. 核对 Antigravity 代理启动器已生成，代理地址与 `NO_PROXY` 列表符合 `configs/antigravity/proxy-launch.yaml`。
-3. 核对 memorysearch/BOOT.md 可访问且 memorysearch/projects/ 未被 Git 跟踪。
-4. 提醒用户手动完成敏感项恢复（本仓库故意不包含）：
+重跑一次 `scripts/check-env.ps1`（Win）或 `scripts/check-env.sh`（Mac/Linux），并向用户逐项汇报：
+1. 基础运行时（Git / Node / Python）与代理端口状态均正常。
+2. Antigravity / Orca /（Claude Code）的 `skills` 与 `rules` 链接均指向 `<PROFILE_ROOT>` 且可正常列出内容。
+3. Orca `agent-runtimes`（`claude` / `codex` / `antigravity`）中已安装项的 `.install-complete.json` 校验通过。
+4. Antigravity 代理启动器已生成，代理地址与 `NO_PROXY` 列表符合 `configs/antigravity/proxy-launch.yaml`。
+5. `memorysearch/BOOT.md` 可访问且 `memorysearch/projects/` 未被 Git 跟踪。
+6. 提醒用户手动完成敏感项恢复（本仓库故意不包含）：
    - 在 Clash Verge Rev 中通过 WebDAV 或个人密码管理器恢复订阅；
    - 在 Orca / Antigravity 中登录账号；
    - 在 Magpie 中登录或填写自己的模型 Provider Key。

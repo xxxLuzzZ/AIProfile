@@ -133,3 +133,77 @@ memorysearch:
     install_windows: 'python -m venv "$HOME/.memsearch-env" && "$HOME/.memsearch-env/Scripts/python.exe" -m pip install "memsearch[onnx]"'
     install_unix: 'python3 -m venv "$HOME/.memsearch-env" && "$HOME/.memsearch-env/bin/python" -m pip install "memsearch[onnx]"'
     hf_mirror: "https://hf-mirror.com"
+
+# AI 基础运行环境依赖清单（由 scripts/check-env.ps1 / .sh 自动检测）
+environment:
+  required:
+    - name: "Git"
+      purpose: "拉取与推送个人 AI 档案（Windows 下同时提供 Git Bash 供 memorysearch 脚本运行）"
+      install:
+        windows: "winget install Git.Git"
+        macos: "brew install git"
+        linux: "sudo apt install -y git"
+    - name: "Node.js (LTS) + npm / npx"
+      purpose: "运行 npx skills (find-skills)、MCP Server、Claude Code CLI 与 Magpie 插件"
+      install:
+        windows: "winget install OpenJS.NodeJS.LTS"
+        macos: "brew install node"
+        linux: "nvm install --lts  # 或通过系统包管理器安装 Node 20+"
+    - name: "Python 3"
+      purpose: "运行 ui-ux-pro-max / caveman-compress Skill 脚本、memorysearch 语义检索与 Unix JSON 合并"
+      install:
+        windows: "winget install Python.Python.3.12  # 注意避开 WindowsApps 占位符"
+        macos: "brew install python"
+        linux: "sudo apt install -y python3 python3-venv"
+    - name: "curl + tar (+ unzip on Unix)"
+      purpose: "脚本下载与解压客户端 / Orca 运行时"
+  recommended_optional:
+    - name: "uv"
+      purpose: "极速运行 Python MCP Server (uvx) 与管理 Python 虚拟环境"
+      install:
+        windows: "winget install astral-sh.uv"
+        unix: "curl -LsSf https://astral.sh/uv/install.sh | sh"
+    - name: "aria2c"
+      purpose: "8 线程高速下载 Orca 托管运行时（Claude / Codex / Antigravity），大幅提速"
+      install:
+        windows: "winget install aria2.aria2"
+        macos: "brew install aria2"
+        linux: "sudo apt install -y aria2"
+    - name: "ripgrep (rg)"
+      purpose: "AI Agent 代码搜索加速"
+      install:
+        windows: "winget install BurntSushi.ripgrep.MSVC"
+        macos: "brew install ripgrep"
+        linux: "sudo apt install -y ripgrep"
+
+# Orca 内置托管运行时外部高速下载 / 离线导入规范（由 scripts/install-orca-runtimes.ps1 / .sh 执行）
+orca_managed_runtimes:
+  root:
+    windows: "%APPDATA%\\orca\\agent-runtimes"
+    macos: "~/Library/Application Support/orca/agent-runtimes"
+    linux: "~/.config/orca/agent-runtimes"
+  marker_file: ".install-complete.json"
+  note: "Orca 严格校验版本号目录及 .install-complete.json（releaseId=SHA-256、version、platform、arch、members 字节数），禁止裸拷文件，请用 scripts/install-orca-runtimes.* 自动生成。"
+  runtimes:
+    claude:
+      latest_version_url: "https://downloads.claude.ai/claude-code-releases/latest"
+      manifest_url_template: "https://downloads.claude.ai/claude-code-releases/{version}/manifest.json"
+      download_url_template: "https://downloads.claude.ai/claude-code-releases/{version}/{platform}-{arch}/{binary}"
+      dest_template: "<ORCA_RUNTIMES>/claude/{version}/"
+    codex:
+      latest_release_api: "https://api.github.com/repos/openai/codex/releases/latest"
+      download_url_template: "https://github.com/openai/codex/releases/download/rust-v{version}/codex-package-{rust_target}.tar.gz"
+      checksums_asset: "codex-package_SHA256SUMS"
+      dest_template: "<ORCA_RUNTIMES>/codex/{version}/"
+    antigravity:
+      base_url: "https://dl.google.com/agy-extensions/releases"
+      default_pinned_version: "1.5.2"
+      note: "版本号随 Orca 版本锁定；Windows 脚本会自动从已安装的 Orca 资源中动态读取当前锁定版本与 SHA-256。"
+      download_url_templates:
+        win32-x64: "https://dl.google.com/agy-extensions/releases/windows/agy-acp-server-{version}-windows-x86_64.zip"
+        win32-arm64: "https://dl.google.com/agy-extensions/releases/windows/agy-acp-server-{version}-windows-arm64.zip"
+        darwin-arm64: "https://dl.google.com/agy-extensions/releases/macos/agy-acp-server-{version}-darwin-arm64.zip"
+        darwin-x64: "https://dl.google.com/agy-extensions/releases/macos/agy-acp-server-{version}-darwin-x86_64.zip"
+        linux-x64: "https://dl.google.com/agy-extensions/releases/linux/agy-acp-server-{version}-linux-x86_64.zip"
+        linux-arm64: "https://dl.google.com/agy-extensions/releases/linux/agy-acp-server-{version}-linux-arm64.zip"
+      dest_template: "<ORCA_RUNTIMES>/antigravity/{version}/"
