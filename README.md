@@ -56,5 +56,6 @@ git push
 | **列出 Orca 运行时直链**（Claude / Codex / Antigravity） | `.\scripts\install-orca-runtimes.ps1 -ShowUrls` | `./scripts/install-orca-runtimes.sh --show-urls` |
 | **高速下载 Orca 运行时**（支持 `aria2c` 8 线程 / 代理） | `.\scripts\install-orca-runtimes.ps1 -Agent all` | `./scripts/install-orca-runtimes.sh --agent all` |
 | **离线导入已下载的包**（自动生成 `.install-complete.json`） | `.\scripts\install-orca-runtimes.ps1 -Agent claude -LocalFile <路径>` | `./scripts/install-orca-runtimes.sh --agent claude --local-file <路径>` |
-| **一键挂载 Skills/Rules 与配置** | `.\scripts\sync-profile.ps1` | `./scripts/sync-profile.sh` |
+| **修改本机代理端口**（仅改本机 proxy.local.json 并刷新 Antigravity 快捷方式） | .\scripts\set-proxy-port.ps1 -Port 7890 | ./scripts/set-proxy-port.sh 7890 |
+| **一键挂载 Skills/Rules 与配置**（仅保留代理版 Antigravity 快捷方式） | .\scripts\sync-profile.ps1 | ./scripts/sync-profile.sh |
 | **推送前防泄露扫描** | `.\scripts\check-secrets.ps1` | `./scripts/check-secrets.sh` |

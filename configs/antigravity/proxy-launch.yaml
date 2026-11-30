@@ -1,9 +1,16 @@
 # Antigravity dedicated proxy launch specification
-# Scripts read/mirror these values to generate OS-specific launchers.
+# Default port is 7897. Per-machine override is stored in <PROFILE_ROOT>/proxy.local.json (gitignored)
+# and updated via scripts/set-proxy-port.ps1 (Win) or scripts/set-proxy-port.sh (macOS/Linux).
 proxy:
+  host: "127.0.0.1"
+  port: 7897
   url: "http://127.0.0.1:7897"
   no_proxy: "localhost,127.0.0.1,::1"
   chromium_bypass_list: "localhost;127.0.0.1;<local>"
+
+shortcut_policy:
+  keep_only_proxy_shortcut: true
+  note: "安装完成后只保留带代理启动的 Antigravity 快捷方式，自动清理安装器创建的无代理 Antigravity.lnk / 重复入口。"
 
 env:
   HTTP_PROXY: "http://127.0.0.1:7897"

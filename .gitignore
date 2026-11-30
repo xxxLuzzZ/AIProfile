@@ -54,3 +54,9 @@ memorysearch/PROJECTS.md
 memorysearch/projects/*
 !memorysearch/projects/.keep
 memorysearch/**/.memsearch/milvus.db
+
+# --- Excluded Skills (local only, NEVER COMMIT) ---
+skills/remotion-*
+
+# --- Machine-Specific Local Proxy Override (NEVER COMMIT) ---
+proxy.local.json

@@ -19,7 +19,7 @@ param(
   [switch]$ShowUrls,
   [string]$LocalFile = '',
   [string]$Version = '',
-  [string]$ProxyUrl = 'http://127.0.0.1:7897',
+  [string]$ProxyUrl = '',
   [switch]$NoProxy,
   [switch]$Force
 )
@@ -30,6 +30,18 @@ $ErrorActionPreference = 'Stop'
 
 $Arch = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [System.Runtime.InteropServices.Architecture]::Arm64) { 'arm64' } else { 'x64' }
 $RuntimesRoot = Join-Path $env:APPDATA 'orca\agent-runtimes'
+$ProfileRoot = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path
+if ([string]::IsNullOrWhiteSpace($ProxyUrl)) {
+  $lp = Join-Path $ProfileRoot 'proxy.local.json'
+  if (Test-Path -LiteralPath $lp) {
+    try {
+      $pj = Get-Content -LiteralPath $lp -Raw -Encoding UTF8 | ConvertFrom-Json
+      if ($pj.url) { $ProxyUrl = "$($pj.url)".Trim() }
+      elseif ($pj.port) { $ProxyUrl = "http://$(if ($pj.host) { $pj.host } else { '127.0.0.1' }):$($pj.port)" }
+    } catch {}
+  }
+  if ([string]::IsNullOrWhiteSpace($ProxyUrl)) { $ProxyUrl = 'http://127.0.0.1:7897' }
+}
 $EffectiveProxy = if ($NoProxy) { '' } else { $ProxyUrl }
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 

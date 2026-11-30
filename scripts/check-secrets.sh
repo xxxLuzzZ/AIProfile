@@ -14,7 +14,7 @@ if command -v git >/dev/null 2>&1; then
     [[ -n "$tm" && "$tm" != "memorysearch/projects/.keep" ]] || continue
     echo "[FORBIDDEN TRACKED MEMORY] $tm (must stay gitignored)"
     ISSUES=$((ISSUES + 1))
-  done < <(git -C "$PROFILE_ROOT" ls-files -- "memorysearch/PROJECTS.md" "memorysearch/projects/*" 2>/dev/null || true)
+  done < <(git -C "$PROFILE_ROOT" ls-files -- "memorysearch/PROJECTS.md" "memorysearch/projects/*" "skills/remotion-*" "proxy.local.json" 2>/dev/null || true)
 fi
 
 # 1. Forbidden files
@@ -26,13 +26,13 @@ while IFS= read -r -d '' f; do
       ISSUES=$((ISSUES + 1))
       ;;
   esac
-done < <(find "$PROFILE_ROOT" \( -path "$PROFILE_ROOT/.git" -o -path "$PROFILE_ROOT/memorysearch/projects" -o -path "$PROFILE_ROOT/memorysearch/PROJECTS.md" \) -prune -o -type f -print0)
+done < <(find "$PROFILE_ROOT" \( -path "$PROFILE_ROOT/.git" -o -path "$PROFILE_ROOT/memorysearch/projects" -o -path "$PROFILE_ROOT/memorysearch/PROJECTS.md" -o -path "$PROFILE_ROOT/skills/remotion-*" -o -path "$PROFILE_ROOT/proxy.local.json" \) -prune -o -type f -print0)
 
 # 2. Case-sensitive secret patterns
 PATTERN='(\bsk-(proj-|ant-|live-|test-)?[A-Za-z0-9_-]{20,}|\bAIza[A-Za-z0-9_-]{20,}|\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(vmess|vless|trojan|ss|ssr|hysteria2?)://|^(proxies|proxy-providers):|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})'
 
 if grep -rnE \
-  --exclude-dir=.git --exclude-dir=projects --exclude="PROJECTS.md" \
+  --exclude-dir=.git --exclude-dir=projects --exclude-dir="remotion-*" --exclude="PROJECTS.md" --exclude="proxy.local.json" \
   --exclude="check-secrets.ps1" \
   --exclude="check-secrets.sh" \
   --exclude=".gitignore" \

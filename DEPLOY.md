@@ -11,9 +11,9 @@
 3. **跨平台权限规范**：
    - **Windows**：目录映射统一用 `Junction`（免管理员权限），不要强行对单文件创建需要管理员权限的软链接。
    - **macOS / Linux**：目录和文件统一用 `ln -s` 软链接。
-4. **绝对零密钥原则**：
+4. **绝对零密钥与排除清单原则**：
    - 严禁读取、复制或提交任何 API Key、OAuth Token、账号文件、机场订阅或公司内部规则。
-   - 严禁提交 `memorysearch/PROJECTS.md` 与 `memorysearch/projects/*`（本机项目记忆可能含公司内部信息，已由 `.gitignore` 隔离）；严禁触碰 `providers.json`、`logins.json`、`plugin-auth.json`、`oauth_creds.json`、`google_accounts.json`、`profiles.yaml`、`*.db`、`*.enc`、`*.key`。
+   - 严禁提交 `memorysearch/PROJECTS.md`、`memorysearch/projects/*`、`skills/remotion-*`、`proxy.local.json`（均已由 `.gitignore` 隔离）；严禁触碰 `providers.json`、`logins.json`、`plugin-auth.json`、`oauth_creds.json`、`google_accounts.json`、`profiles.yaml`、`*.db`、`*.enc`、`*.key`。
    - 任何时候准备向 Git 提交改动前，**必须先运行 `scripts/check-secrets.ps1`（Win）或 `scripts/check-secrets.sh`（Mac/Linux）**，审计不通过严禁提交。
 
 ---
@@ -51,7 +51,7 @@ git clone https://github.com/xxxLuzzZ/AIProfile.git <PROFILE_ROOT>
 检查项覆盖：
 1. **核心必备运行时**：`Git`（Windows 下重点核查是否已有 **Git Bash**，否则 `memorysearch/*.sh` 无法运行）、`Node.js (LTS) + npm/npx`（Skill 安装与 MCP Server 必需）、`Python 3`（注意排查 Windows 下 `WindowsApps\python3.exe` 假占位符）、`curl`、`tar`（Unix 含 `unzip`）、`Git 全局 user.name / user.email`。
 2. **推荐加速工具（可选）**：`uv`（Python MCP `uvx`）、`aria2c`（多线程加速下载 Orca 运行时）、`ripgrep (rg)`。
-3. **本地代理与外网连通性**：测试 `127.0.0.1:7897`（若用户改用其他端口，先向用户确认）以及经代理访问 `api.github.com`、`downloads.claude.ai`、`dl.google.com`。
+3. **本地代理与外网连通性**：默认测试 `proxy.local.json` 中配置的端口（未配置时默认 `127.0.0.1:7897`）以及经代理访问 `api.github.com`、`downloads.claude.ai`、`dl.google.com`。若默认端口未监听，先向用户确认当前电脑的代理端口并可用 `scripts/set-proxy-port.*` 立即设定。
 4. **已安装 AI 客户端、Orca `agent-runtimes` 完整性、Skills/Rules 挂载状态**。
 
 > **处理方式**：把检查报告展示给用户。若缺少核心依赖（如 Node.js、Python 3、Git）或代理未开启，先按 `manifest.yaml` 中 `environment` 的对应平台命令征求用户同意后补齐：
@@ -91,17 +91,17 @@ Orca 内置下载 `claude`、`codex`、`antigravity` 运行时通常较慢。**�
      ```
 2. 用户确认后，去掉 `-DryRun` / `--dry-run` 正式执行。
    - 如果用户希望**现在就预映射 Claude Code**（即使还没装 Claude），追加 `-IncludeClaude`（Win）或 `--include-claude`（Mac/Linux）。
-   - 如果用户本机 Clash 端口不是 `7897`，追加 `-ProxyUrl http://127.0.0.1:<端口>` 或 `--proxy-url http://127.0.0.1:<端口>`。
+   - 如果用户本机代理端口不是 `7897`，可先运行 `.\scripts\set-proxy-port.ps1 -Port <端口>`（或 `./scripts/set-proxy-port.sh <端口>`），或直接传 `-ProxyUrl` / `--proxy-url`。
 
 脚本会自动完成以下全部工作：
 - 将 `<PROFILE_ROOT>/skills` 统一映射到 Antigravity、Orca（及已安装或指定的 Claude Code）；
 - 将 `<PROFILE_ROOT>/rules`（含 `AGENTS.md`）统一映射到 Antigravity、Orca，并将 `AGENTS.md` 同步为 Claude Code 的 `~/.claude/CLAUDE.md`；
 - 深度合并 Antigravity 与 Magpie 的无敏感通用配置（保留本机已有字段不覆盖）；
 - 自动定位本机 Magpie 可执行文件路径，生成 Antigravity 的 `mcp_config.json`；
-- 生成当前系统专属的 **Antigravity 单独代理启动器**：
-  - Windows：`%LOCALAPPDATA%\AntigravityProxy\launch.cmd` + 桌面快捷方式 `Antigravity (Proxy).lnk`
-  - macOS：`~/Applications/Antigravity (Proxy).command` + `~/.local/bin/antigravity-proxy`
-  - Linux：`~/.local/bin/antigravity-proxy` + `~/.local/share/applications/antigravity-proxy.desktop`
+- **Antigravity 快捷方式规范（只保留带代理启动的版本）**：
+  - **Windows**：生成 `%LOCALAPPDATA%\AntigravityProxy\launch.cmd` + 桌面与开始菜单 `Antigravity (Proxy).lnk`，并**自动清理安装器创建的无代理 `Antigravity.lnk`**（桌面与开始菜单），避免出现两个 Antigravity 快捷方式（不触碰 `Antigravity Tools.lnk`）。
+  - **macOS**：生成 `~/Applications/Antigravity (Proxy).command` + `~/.local/bin/antigravity-proxy`，清理无代理桌面软链。
+  - **Linux**：生成 `~/.local/bin/antigravity-proxy` + `~/.local/share/applications/antigravity-proxy.desktop`，清理/隐藏无代理 `.desktop` 重复项。
 - 将 Clash 的通用覆写规则（`Merge.yaml`、`Script.js`、`dns_config.yaml`）同步到 Clash Verge Rev 目录（绝不碰订阅文件）。
 
 ### 第 3.5 步：本地项目记忆库（`memorysearch`）初始化（可选）
@@ -112,31 +112,41 @@ Orca 内置下载 `claude`、`codex`、`antigravity` 运行时通常较慢。**�
    - 注：国内环境模型下载默认走 `HF_ENDPOINT=https://hf-mirror.com`（已在 `mem.sh` 中内置）；如果只用 `handoff.md` + `mem.sh grep`，可先跳过安装。
 3. 核对 `memorysearch/PROJECTS.md` 和 `memorysearch/projects/` 仍处于 `.gitignore` 忽略状态，避免后续接入公司项目时误推到 GitHub。
 
-### 第 4 步：部署后验收自检
-重跑一次 `scripts/check-env.ps1`（Win）或 `scripts/check-env.sh`（Mac/Linux），并向用户逐项汇报：
+### 第 4 步：部署后验收自检与代理端口确认（必问）
+重跑一次 `scripts/check-env.ps1`（Win）或 `scripts/check-env.sh`（Mac/Linux），向用户逐项汇报：
 1. 基础运行时（Git / Node / Python）与代理端口状态均正常。
 2. Antigravity / Orca /（Claude Code）的 `skills` 与 `rules` 链接均指向 `<PROFILE_ROOT>` 且可正常列出内容。
 3. Orca `agent-runtimes`（`claude` / `codex` / `antigravity`）中已安装项的 `.install-complete.json` 校验通过。
-4. Antigravity 代理启动器已生成，代理地址与 `NO_PROXY` 列表符合 `configs/antigravity/proxy-launch.yaml`。
+4. **Antigravity 快捷方式核验**：桌面/菜单中**仅保留 `Antigravity (Proxy)` 代理启动快捷方式**，无代理重复快捷方式已清理。
 5. `memorysearch/BOOT.md` 可访问且 `memorysearch/projects/` 未被 Git 跟踪。
 6. 提醒用户手动完成敏感项恢复（本仓库故意不包含）：
    - 在 Clash Verge Rev 中通过 WebDAV 或个人密码管理器恢复订阅；
    - 在 Orca / Antigravity 中登录账号；
    - 在 Magpie 中登录或填写自己的模型 Provider Key。
+7. **【部署收尾必问】代理端口确认**：
+   明确展示当前生效的代理地址与端口（如 `http://127.0.0.1:7897`），然后向用户发问：
+   > **「当前本机代理端口已配置为 `<当前端口>`（Antigravity 快捷方式已同步为该端口），这台电脑的代理端口是否需要修改？」**
+   - 若用户需要修改，直接执行端口配置脚本立即刷新本机 `proxy.local.json` 与 Antigravity 代理快捷方式：
+     - Windows：`.\scripts\set-proxy-port.ps1 -Port <新端口>`
+     - macOS / Linux：`./scripts/set-proxy-port.sh <新端口>`
 
 ---
 
-## 模式 B：后续新装客户端后一键追加映射（如新装 Claude Code）
+## 模式 B：后续新装客户端或修改代理端口
 
-如果以后安装了 Claude Code（或其他刚装好的客户端），不需要重新跑整个部署流程，直接执行脚本即可自动识别并挂上统一的 `skills/` 和 `rules/`：
-- Windows：`.\scripts\sync-profile.ps1`（若只想补链接不动其他配置，加 `-SkipConfigs`）
-- macOS / Linux：`./scripts/sync-profile.sh`（若只想补链接，加 `--skip-configs`）
+1. **新装了 Claude Code（或其他客户端）**：直接重跑映射脚本自动挂载统一 `skills/` 和 `rules/`：
+   - Windows：`.\scripts\sync-profile.ps1`（只想补链接加 `-SkipConfigs`）
+   - macOS / Linux：`./scripts/sync-profile.sh`（只想补链接加 `--skip-configs`）
+2. **临时更换本机代理端口**（仅对当前电脑生效，不污染 Git 仓库）：
+   - Windows：`.\scripts\set-proxy-port.ps1 -Port <新端口>`（不带参数运行则交互式输入）
+   - macOS / Linux：`./scripts/set-proxy-port.sh <新端口>`（不带参数运行则交互式输入）
 
 ---
 
 ## 模式 C：把本机最新改动回流更新到 Git 档案
 
 1. **Skills 与 Rules**：因为所有客户端已经直接链接到 `<PROFILE_ROOT>/skills` 和 `<PROFILE_ROOT>/rules`，平时新增或修改后无需额外拷贝，直接就是最新状态。
+   - **排除说明**：`skills/remotion-*`、`proxy.local.json`、`memorysearch/PROJECTS.md`、`memorysearch/projects/*` 均已加入 `.gitignore`，**禁止上传到远程仓库**。
 2. **其他非敏感配置**：如更新了 Clash `Merge.yaml`、Magpie `plugins.json` 或 Antigravity 通用偏好，核对剔除所有本机路径、主机名、账号与密钥后，再更新到 `configs/` 对应文件。
 3. **提交前必跑敏感审计**：
    - Windows：`.\scripts\check-secrets.ps1`

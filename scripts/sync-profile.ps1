@@ -1,36 +1,65 @@
-<#
+﻿<#
 .SYNOPSIS
   Windows AI Profile Sync & Unified Skill Mapper (Idempotent)
 .DESCRIPTION
   Maps unified rules/ and skills/ to Antigravity, Orca, and Claude Code,
   merges safe non-secret configs for Antigravity, Magpie, and Clash Verge Rev,
-  and generates the dedicated Antigravity proxy launcher.
+  and generates ONLY the proxy-launched Antigravity shortcut (removing non-proxy duplicates).
+  Reads <PROFILE_ROOT>\proxy.local.json if -ProxyUrl is not explicitly passed.
 .EXAMPLE
   .\scripts\sync-profile.ps1 -DryRun
   .\scripts\sync-profile.ps1
   .\scripts\sync-profile.ps1 -IncludeClaude
-  .\scripts\sync-profile.ps1 -SkipConfigs -IncludeClaude
+  .\scripts\sync-profile.ps1 -OnlyProxyLauncher -ProxyUrl http://127.0.0.1:7890
 #>
 [CmdletBinding()]
 param(
   [switch]$DryRun,
   [switch]$IncludeClaude,
   [switch]$SkipConfigs,
-  [string]$ProxyUrl = "http://127.0.0.1:7897"
+  [switch]$OnlyProxyLauncher,
+  [string]$ProxyUrl = ''
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $ProfileRoot = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path
 $SkillsSrc   = Join-Path $ProfileRoot 'skills'
 $RulesSrc    = Join-Path $ProfileRoot 'rules'
+$AgentsSrc   = Join-Path $RulesSrc 'AGENTS.md'
 $Timestamp   = Get-Date -Format 'yyyyMMdd-HHmmss'
+
+# Resolve proxy URL: CLI param > proxy.local.json > default http://127.0.0.1:7897
+$ProxySource = 'default'
+if (-not [string]::IsNullOrWhiteSpace($ProxyUrl)) {
+  $ProxySource = 'cli'
+} else {
+  $localProxyFile = Join-Path $ProfileRoot 'proxy.local.json'
+  if (Test-Path -LiteralPath $localProxyFile) {
+    try {
+      $pj = Get-Content -LiteralPath $localProxyFile -Raw -Encoding UTF8 | ConvertFrom-Json
+      if ($pj.url) {
+        $ProxyUrl = "$($pj.url)".Trim()
+        $ProxySource = 'proxy.local.json'
+      } elseif ($pj.port) {
+        $h = if ($pj.host) { "$($pj.host)".Trim() } else { '127.0.0.1' }
+        $ProxyUrl = "http://${h}:$($pj.port)"
+        $ProxySource = 'proxy.local.json'
+      }
+    } catch {}
+  }
+  if ([string]::IsNullOrWhiteSpace($ProxyUrl)) {
+    $ProxyUrl = 'http://127.0.0.1:7897'
+  }
+}
 
 Write-Host "=== AI Profile Sync (Windows) ===" -ForegroundColor Cyan
 Write-Host "Profile Root : $ProfileRoot"
-Write-Host "Proxy URL    : $ProxyUrl"
-if ($DryRun) { Write-Host "Mode         : DRY-RUN (no files will be modified)" -ForegroundColor Yellow }
+Write-Host "Proxy URL    : $ProxyUrl ($ProxySource)"
+if ($OnlyProxyLauncher) { Write-Host "Scope        : Antigravity Proxy Launcher ONLY" -ForegroundColor Yellow }
+if ($DryRun)            { Write-Host "Mode         : DRY-RUN (no files will be modified)" -ForegroundColor Yellow }
 Write-Host ""
 
 function Normalize-PathStr([string]$p) {
@@ -75,7 +104,6 @@ function Ensure-DirJunction([string]$linkPath, [string]$targetPath) {
         Write-Host "  [DRY-RUN] Re-link Junction: $linkPath (was -> $currentTarget) -> $targetPath" -ForegroundColor Yellow
         return
       }
-      # Remove old reparse point safely without deleting target contents
       [System.IO.Directory]::Delete($linkPath)
     } else {
       Backup-ItemIfExists $linkPath
@@ -192,6 +220,85 @@ function Find-MagpieExe {
   return $null
 }
 
+function Ensure-AntigravityProxyLauncher([string]$agyExe) {
+  if (-not $agyExe) {
+    Write-Host "  [SKIP]    Antigravity.exe not found; skipped proxy shortcut generation" -ForegroundColor DarkGray
+    return
+  }
+  $launchDir         = Join-Path $env:LOCALAPPDATA 'AntigravityProxy'
+  $launchCmd         = Join-Path $launchDir 'launch.cmd'
+  $desktopProxyLnk   = Join-Path $env:USERPROFILE 'Desktop\Antigravity (Proxy).lnk'
+  $startMenuProxyLnk = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Antigravity (Proxy).lnk'
+
+  $nonProxyShortcuts = @(
+    (Join-Path $env:USERPROFILE 'Desktop\Antigravity.lnk'),
+    (Join-Path $env:PUBLIC 'Desktop\Antigravity.lnk'),
+    (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Antigravity.lnk')
+  )
+
+  $cmdBody = @"
+@echo off
+set "HTTP_PROXY=$ProxyUrl"
+set "HTTPS_PROXY=$ProxyUrl"
+set "ALL_PROXY=$ProxyUrl"
+set "NO_PROXY=localhost,127.0.0.1,::1"
+start "" "$agyExe" --proxy-server=$ProxyUrl --proxy-bypass-list="localhost;127.0.0.1;<local>"
+"@
+  $lnkArgs = "/c set `"HTTP_PROXY=$ProxyUrl`" && set `"HTTPS_PROXY=$ProxyUrl`" && set `"ALL_PROXY=$ProxyUrl`" && set `"NO_PROXY=localhost,127.0.0.1,::1`" && start `"`" `"$agyExe`" --proxy-server=$ProxyUrl --proxy-bypass-list=`"localhost;127.0.0.1;<local>`""
+
+  if ($DryRun) {
+    Write-Host "  [DRY-RUN] Write proxy launcher: $launchCmd" -ForegroundColor Cyan
+    Write-Host "  [DRY-RUN] Create/update proxy shortcut: $desktopProxyLnk (Proxy=$ProxyUrl)" -ForegroundColor Cyan
+    Write-Host "  [DRY-RUN] Create/update proxy shortcut: $startMenuProxyLnk (Proxy=$ProxyUrl)" -ForegroundColor Cyan
+    foreach ($oldLnk in $nonProxyShortcuts) {
+      if (Test-Path -LiteralPath $oldLnk) {
+        Write-Host "  [DRY-RUN] Remove non-proxy duplicate shortcut: $oldLnk" -ForegroundColor Yellow
+      }
+    }
+    return
+  }
+
+  New-Item -ItemType Directory -Path $launchDir -Force | Out-Null
+  $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+  [System.IO.File]::WriteAllText($launchCmd, ($cmdBody -replace "`r?`n", "`r`n"), $utf8NoBom)
+
+  $wsh = New-Object -ComObject WScript.Shell
+  foreach ($lnkPath in @($desktopProxyLnk, $startMenuProxyLnk)) {
+    $lnkParent = Split-Path -Parent $lnkPath
+    if (-not (Test-Path -LiteralPath $lnkParent)) {
+      New-Item -ItemType Directory -Path $lnkParent -Force | Out-Null
+    }
+    $sc = $wsh.CreateShortcut($lnkPath)
+    $sc.TargetPath = "$env:SystemRoot\System32\cmd.exe"
+    $sc.Arguments = $lnkArgs
+    $sc.IconLocation = "$agyExe,0"
+    $sc.WindowStyle = 7
+    $sc.Save()
+    Write-Host "  [OK]      Proxy shortcut ready: $lnkPath (Proxy=$ProxyUrl)" -ForegroundColor Green
+  }
+
+  # Keep ONLY the proxy-launched Antigravity shortcut (do NOT touch Antigravity Tools.lnk)
+  foreach ($oldLnk in $nonProxyShortcuts) {
+    if (Test-Path -LiteralPath $oldLnk) {
+      try {
+        Remove-Item -LiteralPath $oldLnk -Force -ErrorAction Stop
+        Write-Host "  [CLEAN]   Removed non-proxy duplicate shortcut: $oldLnk" -ForegroundColor DarkYellow
+      } catch {
+        Write-Host "  [WARN]    Could not remove $oldLnk (may require admin): $($_.Exception.Message)" -ForegroundColor Yellow
+      }
+    }
+  }
+}
+
+# Fast path: only update Antigravity proxy launcher (used by set-proxy-port.ps1)
+if ($OnlyProxyLauncher) {
+  Write-Host "[1/1] Antigravity Proxy Launcher" -ForegroundColor White
+  Ensure-AntigravityProxyLauncher (Find-AntigravityExe)
+  Write-Host ""
+  Write-Host "Done! $(if ($DryRun) { '(DRY-RUN only, nothing was changed)' } else { "Antigravity proxy launcher updated to $ProxyUrl." })" -ForegroundColor Cyan
+  exit 0
+}
+
 # 1. Antigravity
 Write-Host "[1/5] Antigravity" -ForegroundColor White
 $agyExe = Find-AntigravityExe
@@ -203,7 +310,6 @@ if ($agyExe -or (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.gemini')))
   if (-not $SkipConfigs) {
     Merge-JsonFile (Join-Path $ProfileRoot 'configs\antigravity\config.portable.json') (Join-Path $geminiConfigDir 'config.json')
 
-    # Render MCP config if Magpie is installed
     $magpieExe = Find-MagpieExe
     $mcpTpl = Join-Path $ProfileRoot 'configs\antigravity\mcp_config.template.json'
     $mcpDst = Join-Path $geminiConfigDir 'mcp_config.json'
@@ -223,38 +329,7 @@ if ($agyExe -or (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.gemini')))
     }
   }
 
-  # Dedicated Proxy Launcher
-  if ($agyExe) {
-    $launchDir = Join-Path $env:LOCALAPPDATA 'AntigravityProxy'
-    $launchCmd = Join-Path $launchDir 'launch.cmd'
-    $shortcutPath = Join-Path $env:USERPROFILE 'Desktop\Antigravity (Proxy).lnk'
-    $cmdBody = @"
-@echo off
-set "HTTP_PROXY=$ProxyUrl"
-set "HTTPS_PROXY=$ProxyUrl"
-set "ALL_PROXY=$ProxyUrl"
-set "NO_PROXY=localhost,127.0.0.1,::1"
-start "" "$agyExe" --proxy-server=$ProxyUrl --proxy-bypass-list="localhost;127.0.0.1;<local>"
-"@
-    if ($DryRun) {
-      Write-Host "  [DRY-RUN] Write proxy launcher: $launchCmd" -ForegroundColor Cyan
-      Write-Host "  [DRY-RUN] Create desktop shortcut: $shortcutPath (Proxy=$ProxyUrl)" -ForegroundColor Cyan
-    } else {
-      New-Item -ItemType Directory -Path $launchDir -Force | Out-Null
-      $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-      [System.IO.File]::WriteAllText($launchCmd, ($cmdBody -replace "`r?`n", "`r`n"), $utf8NoBom)
-      $wsh = New-Object -ComObject WScript.Shell
-      $sc = $wsh.CreateShortcut($shortcutPath)
-      $sc.TargetPath = "$env:SystemRoot\System32\cmd.exe"
-      $sc.Arguments = "/c set `"HTTP_PROXY=$ProxyUrl`" && set `"HTTPS_PROXY=$ProxyUrl`" && set `"ALL_PROXY=$ProxyUrl`" && set `"NO_PROXY=localhost,127.0.0.1,::1`" && start `"`" `"$agyExe`" --proxy-server=$ProxyUrl --proxy-bypass-list=`"localhost;127.0.0.1;<local>`""
-      $sc.IconLocation = "$agyExe,0"
-      $sc.WindowStyle = 7
-      $sc.Save()
-      Write-Host "  [OK]      Proxy launcher & desktop shortcut ready: $shortcutPath" -ForegroundColor Green
-    }
-  } else {
-    Write-Host "  [SKIP]    Antigravity.exe not found; skipped proxy shortcut generation" -ForegroundColor DarkGray
-  }
+  Ensure-AntigravityProxyLauncher $agyExe
 } else {
   Write-Host "  [SKIP]    Antigravity not detected" -ForegroundColor DarkGray
 }
@@ -276,13 +351,8 @@ Write-Host "[3/5] Claude Code" -ForegroundColor White
 $claudeDir = Join-Path $env:USERPROFILE '.claude'
 $claudeCmd = Get-Command claude -ErrorAction SilentlyContinue
 if ($IncludeClaude -or (Test-Path -LiteralPath $claudeDir) -or $claudeCmd) {
-  Ensure-DirJunction (Join-Path $claudeDir 'rules') $RulesSrc
   Ensure-DirJunction (Join-Path $claudeDir 'skills') $SkillsSrc
-  $legacyClaudeMd = Join-Path $claudeDir 'CLAUDE.md'
-  if (Test-Path -LiteralPath $legacyClaudeMd) {
-    Write-Host "  [MIGRATE] Legacy $legacyClaudeMd found; moving aside to avoid duplicate loading with rules/" -ForegroundColor Yellow
-    Backup-ItemIfExists $legacyClaudeMd
-  }
+  Sync-FileWithBackup $AgentsSrc (Join-Path $claudeDir 'CLAUDE.md')
 } else {
   Write-Host "  [SKIP]    Claude Code not detected. Re-run this script after installing Claude, or pass -IncludeClaude." -ForegroundColor DarkGray
 }

@@ -11,7 +11,7 @@
 #>
 [CmdletBinding()]
 param(
-  [string]$ProxyUrl = "http://127.0.0.1:7897",
+  [string]$ProxyUrl = "",
   [switch]$CheckNetwork
 )
 
@@ -19,6 +19,17 @@ $ErrorActionPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $ProfileRoot = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path
+if ([string]::IsNullOrWhiteSpace($ProxyUrl)) {
+  $lp = Join-Path $ProfileRoot 'proxy.local.json'
+  if (Test-Path -LiteralPath $lp) {
+    try {
+      $pj = Get-Content -LiteralPath $lp -Raw -Encoding UTF8 | ConvertFrom-Json
+      if ($pj.url) { $ProxyUrl = "$($pj.url)".Trim() }
+      elseif ($pj.port) { $ProxyUrl = "http://$(if ($pj.host) { $pj.host } else { '127.0.0.1' }):$($pj.port)" }
+    } catch {}
+  }
+  if ([string]::IsNullOrWhiteSpace($ProxyUrl)) { $ProxyUrl = 'http://127.0.0.1:7897' }
+}
 $missingRequired = [System.Collections.Generic.List[string]]::new()
 $warnings        = [System.Collections.Generic.List[string]]::new()
 

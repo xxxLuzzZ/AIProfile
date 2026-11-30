@@ -9,9 +9,15 @@ archive_root:
   macos: "~/ai-profile"
   linux: "~/ai-profile"
 
-# 默认本地代理（Clash Verge Rev 默认混合端口）
+# 默认本地代理（Clash Verge Rev 默认混合端口；不同电脑可通过 proxy.local.json 或 scripts/set-proxy-port.* 覆盖）
 proxy:
+  default_host: "127.0.0.1"
+  default_port: 7897
   url: "http://127.0.0.1:7897"
+  local_override_file: "proxy.local.json"
+  port_config_scripts:
+    windows: "scripts/set-proxy-port.ps1"
+    unix: "scripts/set-proxy-port.sh"
   no_proxy: "localhost,127.0.0.1,::1"
   chromium_bypass_list: "localhost;127.0.0.1;<local>"
 
@@ -75,7 +81,13 @@ clients:
         dst: "mcp_config.json"
     proxy_launcher:
       spec: "configs/antigravity/proxy-launch.yaml"
+      keep_only_proxy_shortcut: true
+      remove_non_proxy_shortcuts_windows:
+        - "%USERPROFILE%\\Desktop\\Antigravity.lnk"
+        - "%PUBLIC%\\Desktop\\Antigravity.lnk"
+        - "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Antigravity.lnk"
       windows_shortcut: "%USERPROFILE%\\Desktop\\Antigravity (Proxy).lnk"
+      windows_start_menu_shortcut: "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Antigravity (Proxy).lnk"
       windows_cmd: "%LOCALAPPDATA%\\AntigravityProxy\\launch.cmd"
       macos_launcher: "~/Applications/Antigravity (Proxy).command"
       linux_desktop: "~/.local/share/applications/antigravity-proxy.desktop"

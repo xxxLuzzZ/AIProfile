@@ -11,7 +11,7 @@ AGENT="all"
 SHOW_URLS=0
 LOCAL_FILE=""
 VERSION=""
-PROXY_URL="http://127.0.0.1:7897"
+PROXY_URL=""
 NO_PROXY=0
 FORCE=0
 
@@ -44,6 +44,12 @@ case "$ARCH_RAW" in
   *) echo "Unsupported arch: $ARCH_RAW" >&2; exit 1 ;;
 esac
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROFILE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+if [[ -z "$PROXY_URL" && -f "$PROFILE_ROOT/proxy.local.json" ]]; then
+  PROXY_URL="$(grep -oE '"url"[[:space:]]*:[[:space:]]*"[^"]+"' "$PROFILE_ROOT/proxy.local.json" | sed -E 's/.*"url"[[:space:]]*:[[:space:]]*"([^"]+)"/\1/' | head -n 1 || true)"
+fi
+PROXY_URL="${PROXY_URL:-http://127.0.0.1:7897}"
 EFFECTIVE_PROXY="$PROXY_URL"
 [[ "$NO_PROXY" -eq 1 ]] && EFFECTIVE_PROXY=""
 

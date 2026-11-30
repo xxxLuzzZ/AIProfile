@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Pre-push Secret & Privacy Audit for ai-profile
 .DESCRIPTION
@@ -26,12 +26,12 @@ $allFiles = Get-ChildItem -Path $ProfileRoot -Recurse -File -Force |
   Where-Object {
     $_.FullName -notmatch '[\\/]\.git[\\/]' -and
     $_.FullName -notmatch '[\\/]memorysearch[\\/]projects[\\/]' -and
-    $_.FullName -notmatch '[\\/]memorysearch[\\/]PROJECTS\.md$'
+    $_.FullName -notmatch '[\\/]memorysearch[\\/]PROJECTS\.md$' -and $_.FullName -notmatch '[\\/]skills[\\/]remotion-' -and $_.FullName -notmatch '[\\/]proxy\.local\.json$'
   }
 
 # 0. Guard against force-added local project memories in git index
 if (Get-Command git -ErrorAction SilentlyContinue) {
-  $trackedMem = git -C $ProfileRoot ls-files -- "memorysearch/PROJECTS.md" "memorysearch/projects/*" 2>$null |
+  $trackedMem = git -C $ProfileRoot ls-files -- "memorysearch/PROJECTS.md" "memorysearch/projects/*" "skills/remotion-*" "proxy.local.json" 2>$null |
     Where-Object { $_ -and ($_ -ne 'memorysearch/projects/.keep') }
   foreach ($tm in $trackedMem) {
     $issues.Add("[FORBIDDEN TRACKED MEMORY] $tm (must stay gitignored)")

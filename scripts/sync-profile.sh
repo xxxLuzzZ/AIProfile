@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
 # macOS / Linux AI Profile Sync & Unified Skill Mapper (Idempotent)
 # Usage:
-#   ./scripts/sync-profile.sh [--dry-run] [--include-claude] [--skip-configs] [--proxy-url http://127.0.0.1:7897]
+#   ./scripts/sync-profile.sh [--dry-run] [--include-claude] [--skip-configs] [--only-proxy-launcher] [--proxy-url http://127.0.0.1:7897]
 
 set -euo pipefail
 
 DRY_RUN=0
 INCLUDE_CLAUDE=0
 SKIP_CONFIGS=0
-PROXY_URL="http://127.0.0.1:7897"
+ONLY_PROXY_LAUNCHER=0
+PROXY_URL=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
     --include-claude) INCLUDE_CLAUDE=1; shift ;;
     --skip-configs) SKIP_CONFIGS=1; shift ;;
+    --only-proxy-launcher) ONLY_PROXY_LAUNCHER=1; shift ;;
     --proxy-url) PROXY_URL="$2"; shift 2 ;;
     -h|--help)
-      echo "Usage: $0 [--dry-run] [--include-claude] [--skip-configs] [--proxy-url URL]"
+      echo "Usage: $0 [--dry-run] [--include-claude] [--skip-configs] [--only-proxy-launcher] [--proxy-url URL]"
       exit 0
       ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
@@ -28,12 +30,27 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 SKILLS_SRC="$PROFILE_ROOT/skills"
 RULES_SRC="$PROFILE_ROOT/rules"
+AGENTS_SRC="$RULES_SRC/AGENTS.md"
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 OS_NAME="$(uname -s)"
 
+# Resolve proxy URL: CLI > proxy.local.json > default http://127.0.0.1:7897
+PROXY_SOURCE="default"
+if [[ -n "$PROXY_URL" ]]; then
+  PROXY_SOURCE="cli"
+elif [[ -f "$PROFILE_ROOT/proxy.local.json" ]]; then
+  parsed_url="$(grep -oE '"url"[[:space:]]*:[[:space:]]*"[^"]+"' "$PROFILE_ROOT/proxy.local.json" | sed -E 's/.*"url"[[:space:]]*:[[:space:]]*"([^"]+)"/\1/' | head -n 1 || true)"
+  if [[ -n "$parsed_url" ]]; then
+    PROXY_URL="$parsed_url"
+    PROXY_SOURCE="proxy.local.json"
+  fi
+fi
+PROXY_URL="${PROXY_URL:-http://127.0.0.1:7897}"
+
 echo "=== AI Profile Sync ($OS_NAME) ==="
 echo "Profile Root : $PROFILE_ROOT"
-echo "Proxy URL    : $PROXY_URL"
+echo "Proxy URL    : $PROXY_URL ($PROXY_SOURCE)"
+[[ "$ONLY_PROXY_LAUNCHER" -eq 1 ]] && echo "Scope        : Antigravity Proxy Launcher ONLY"
 [[ "$DRY_RUN" -eq 1 ]] && echo "Mode         : DRY-RUN (no files will be modified)"
 echo ""
 
@@ -171,6 +188,95 @@ find_magpie_bin() {
   command -v magpie 2>/dev/null || true
 }
 
+ensure_antigravity_proxy_launcher() {
+  local agy_bin="$1"
+  if [[ -z "$agy_bin" ]]; then
+    echo "  [SKIP]    Antigravity binary not found; skipped proxy launcher generation"
+    return
+  fi
+
+  local bin_launcher="$HOME/.local/bin/antigravity-proxy"
+  local launcher_content="#!/usr/bin/env bash
+export HTTP_PROXY=\"$PROXY_URL\"
+export HTTPS_PROXY=\"$PROXY_URL\"
+export ALL_PROXY=\"$PROXY_URL\"
+export NO_PROXY=\"localhost,127.0.0.1,::1\"
+exec \"$agy_bin\" --proxy-server=\"$PROXY_URL\" --proxy-bypass-list=\"localhost;127.0.0.1;<local>\" \"\$@\"
+"
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    echo "  [DRY-RUN] Create proxy launcher: $bin_launcher (Proxy=$PROXY_URL)"
+  else
+    mkdir -p "$(dirname "$bin_launcher")"
+    printf "%s" "$launcher_content" > "$bin_launcher"
+    chmod +x "$bin_launcher"
+    echo "  [OK]      CLI proxy launcher ready: $bin_launcher"
+  fi
+
+  if [[ "$OS_NAME" == "Darwin" ]]; then
+    local mac_cmd="$HOME/Applications/Antigravity (Proxy).command"
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+      echo "  [DRY-RUN] Create macOS double-click launcher: $mac_cmd"
+      [[ -L "$HOME/Desktop/Antigravity" ]] && echo "  [DRY-RUN] Remove non-proxy desktop symlink: $HOME/Desktop/Antigravity"
+    else
+      mkdir -p "$HOME/Applications"
+      printf "%s" "$launcher_content" > "$mac_cmd"
+      chmod +x "$mac_cmd"
+      echo "  [OK]      macOS proxy launcher ready: $mac_cmd"
+      if [[ -L "$HOME/Desktop/Antigravity" ]]; then
+        rm -f "$HOME/Desktop/Antigravity"
+        echo "  [CLEAN]   Removed non-proxy desktop symlink: $HOME/Desktop/Antigravity"
+      fi
+    fi
+  else
+    local desktop_file="$HOME/.local/share/applications/antigravity-proxy.desktop"
+    local non_proxy_user_desktop="$HOME/Desktop/Antigravity.desktop"
+    local non_proxy_app_override="$HOME/.local/share/applications/antigravity.desktop"
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+      echo "  [DRY-RUN] Create Linux desktop entry: $desktop_file (Proxy=$PROXY_URL)"
+      [[ -f "$non_proxy_user_desktop" ]] && echo "  [DRY-RUN] Remove non-proxy desktop entry: $non_proxy_user_desktop"
+      [[ -f "/usr/share/applications/antigravity.desktop" ]] && echo "  [DRY-RUN] Hide system non-proxy entry via $non_proxy_app_override (NoDisplay=true)"
+    else
+      mkdir -p "$(dirname "$desktop_file")"
+      cat > "$desktop_file" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Antigravity (Proxy)
+Comment=Launch Antigravity with dedicated proxy ($PROXY_URL)
+Exec=$bin_launcher %U
+Terminal=false
+Categories=Development;
+EOF
+      echo "  [OK]      Linux proxy desktop entry ready: $desktop_file"
+      if [[ -f "$non_proxy_user_desktop" ]]; then
+        rm -f "$non_proxy_user_desktop"
+        echo "  [CLEAN]   Removed non-proxy desktop shortcut: $non_proxy_user_desktop"
+      fi
+      if [[ -f "/usr/share/applications/antigravity.desktop" ]]; then
+        cat > "$non_proxy_app_override" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Antigravity
+NoDisplay=true
+EOF
+        echo "  [CLEAN]   Hid system non-proxy menu entry (only Antigravity (Proxy) shown)"
+      fi
+    fi
+  fi
+}
+
+# Fast path: only update Antigravity proxy launcher
+if [[ "$ONLY_PROXY_LAUNCHER" -eq 1 ]]; then
+  echo "[1/1] Antigravity Proxy Launcher"
+  ensure_antigravity_proxy_launcher "$(find_antigravity_bin)"
+  echo ""
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    echo "Done! (DRY-RUN only, nothing was changed)"
+  else
+    echo "Done! Antigravity proxy launcher updated to $PROXY_URL."
+  fi
+  exit 0
+fi
+
 # Resolve OS-specific app dirs
 if [[ "$OS_NAME" == "Darwin" ]]; then
   ORCA_DIR="$HOME/Library/Application Support/orca"
@@ -203,56 +309,7 @@ if [[ -n "$AGY_BIN" || -d "$HOME/.gemini" ]]; then
     fi
   fi
 
-  # Dedicated Proxy Launcher
-  if [[ -n "$AGY_BIN" ]]; then
-    BIN_LAUNCHER="$HOME/.local/bin/antigravity-proxy"
-    LAUNCHER_CONTENT="#!/usr/bin/env bash
-export HTTP_PROXY=\"$PROXY_URL\"
-export HTTPS_PROXY=\"$PROXY_URL\"
-export ALL_PROXY=\"$PROXY_URL\"
-export NO_PROXY=\"localhost,127.0.0.1,::1\"
-exec \"$AGY_BIN\" --proxy-server=\"$PROXY_URL\" --proxy-bypass-list=\"localhost;127.0.0.1;<local>\" \"\$@\"
-"
-    if [[ "$DRY_RUN" -eq 1 ]]; then
-      echo "  [DRY-RUN] Create proxy launcher: $BIN_LAUNCHER"
-    else
-      mkdir -p "$(dirname "$BIN_LAUNCHER")"
-      printf "%s" "$LAUNCHER_CONTENT" > "$BIN_LAUNCHER"
-      chmod +x "$BIN_LAUNCHER"
-      echo "  [OK]      CLI proxy launcher ready: $BIN_LAUNCHER"
-    fi
-
-    if [[ "$OS_NAME" == "Darwin" ]]; then
-      MAC_CMD="$HOME/Applications/Antigravity (Proxy).command"
-      if [[ "$DRY_RUN" -eq 1 ]]; then
-        echo "  [DRY-RUN] Create macOS double-click launcher: $MAC_CMD"
-      else
-        mkdir -p "$HOME/Applications"
-        printf "%s" "$LAUNCHER_CONTENT" > "$MAC_CMD"
-        chmod +x "$MAC_CMD"
-        echo "  [OK]      macOS launcher ready: $MAC_CMD"
-      fi
-    else
-      DESKTOP_FILE="$HOME/.local/share/applications/antigravity-proxy.desktop"
-      if [[ "$DRY_RUN" -eq 1 ]]; then
-        echo "  [DRY-RUN] Create Linux desktop entry: $DESKTOP_FILE"
-      else
-        mkdir -p "$(dirname "$DESKTOP_FILE")"
-        cat > "$DESKTOP_FILE" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Antigravity (Proxy)
-Comment=Launch Antigravity with dedicated proxy ($PROXY_URL)
-Exec=$BIN_LAUNCHER %U
-Terminal=false
-Categories=Development;
-EOF
-        echo "  [OK]      Linux desktop entry ready: $DESKTOP_FILE"
-      fi
-    fi
-  else
-    echo "  [SKIP]    Antigravity binary not found; skipped proxy launcher generation"
-  fi
+  ensure_antigravity_proxy_launcher "$AGY_BIN"
 else
   echo "  [SKIP]    Antigravity not detected"
 fi
@@ -270,20 +327,8 @@ fi
 # 3. Claude Code
 echo "[3/5] Claude Code"
 if [[ "$INCLUDE_CLAUDE" -eq 1 || -d "$HOME/.claude" ]] || command -v claude >/dev/null 2>&1; then
-  ensure_symlink "$HOME/.claude/rules" "$RULES_SRC"
   ensure_symlink "$HOME/.claude/skills" "$SKILLS_SRC"
-  LEGACY_CLAUDE_MD="$HOME/.claude/CLAUDE.md"
-  if [[ -L "$LEGACY_CLAUDE_MD" && "$(readlink "$LEGACY_CLAUDE_MD")" == "$RULES_SRC/AGENTS.md" ]]; then
-    if [[ "$DRY_RUN" -eq 1 ]]; then
-      echo "  [DRY-RUN] Remove legacy symlink: $LEGACY_CLAUDE_MD"
-    else
-      rm "$LEGACY_CLAUDE_MD"
-      echo "  [CLEAN]   Removed legacy symlink: $LEGACY_CLAUDE_MD"
-    fi
-  elif [[ -e "$LEGACY_CLAUDE_MD" || -L "$LEGACY_CLAUDE_MD" ]]; then
-    echo "  [MIGRATE] Legacy $LEGACY_CLAUDE_MD found; moving aside to avoid duplicate loading with rules/"
-    backup_if_exists "$LEGACY_CLAUDE_MD"
-  fi
+  ensure_symlink "$HOME/.claude/CLAUDE.md" "$AGENTS_SRC"
 else
   echo "  [SKIP]    Claude Code not detected. Re-run after installing Claude, or pass --include-claude."
 fi
