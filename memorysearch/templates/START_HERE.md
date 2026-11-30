@@ -1,7 +1,7 @@
 # 项目记忆目录
 
 > **项目代码不在这里。** 代码路径见同目录的 `PROJECT_ROOT`（一行绝对路径）。
-> 记忆库总入口位于上一级全局目录：`../../BOOT.md`（即 `<MEM_ROOT>/BOOT.md`：Windows 有 D 盘为 `D:/ai-profile/memorysearch/BOOT.md`，无 D 盘为 `C:/ai-profile/memorysearch/BOOT.md`，macOS/Linux 为 `~/ai-profile/memorysearch/BOOT.md`）。
+> 记忆库总入口位于上一级全局目录：`../../BOOT.md`（即 `<MEM_ROOT>/BOOT.md`：Windows 按 `D:` → `E:` → `C:` 顺序为 `<盘符>:/ai-profile/memorysearch/BOOT.md`，macOS/Linux 为 `~/ai-profile/memorysearch/BOOT.md`）。
 > 最后核对：2026-11-27
 
 ## 本目录有什么

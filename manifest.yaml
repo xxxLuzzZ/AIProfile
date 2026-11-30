@@ -3,9 +3,11 @@ version: 1
 # 本地档案目录选择规则（跨平台）
 archive_root:
   windows:
-    preferred: "D:\\ai-profile"
-    fallback: "C:\\ai-profile"
-    rule: "If D:\\ drive exists, use D:\\ai-profile; otherwise use C:\\ai-profile"
+    priority:
+      - "D:\\ai-profile"
+      - "E:\\ai-profile"
+      - "C:\\ai-profile"
+    rule: "Check ready fixed drives: prefer D:\\ai-profile, then E:\\ai-profile; if neither exists, ask user if other data drives exist or fall back to C:\\ai-profile (confirm before cloning)"
   macos: "~/ai-profile"
   linux: "~/ai-profile"
 
@@ -130,9 +132,11 @@ clients:
 memorysearch:
   root:
     windows:
-      preferred: "D:\\ai-profile\\memorysearch"
-      fallback: "C:\\ai-profile\\memorysearch"
-      rule: "与 archive_root 一致：有 D:\\ 盘用 D:\\ai-profile\\memorysearch，否则用 C:\\ai-profile\\memorysearch"
+      priority:
+        - "D:\\ai-profile\\memorysearch"
+        - "E:\\ai-profile\\memorysearch"
+        - "C:\\ai-profile\\memorysearch"
+      rule: "与 archive_root 一致：优先 D:\\，其次 E:\\，否则询问用户或仅 C:\\ 盘时用 C:\\"
     macos: "~/ai-profile/memorysearch"
     linux: "~/ai-profile/memorysearch"
   entry_for_ai: "memorysearch/BOOT.md"

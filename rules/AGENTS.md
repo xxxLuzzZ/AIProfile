@@ -3,5 +3,5 @@
 - 我提到的文件、模块或函数，先当作排查线索，核实它与问题的关系。如果我明确限定了修改范围，请遵守。确需扩大范围时，说明原因，等我决定。
 - 不确定就说明具体哪里不清楚。能查证的先查。若仍有多种合理解读，说明不同解读会怎样影响结果。需要我取舍时，暂停依赖该决定的工作。
 - 修改代码、测试或工程配置时使用 `code-change`。遇到成因不明、故障反复、改动有跨模块影响，或新方案需要权衡时，先使用 `diagnosis-and-design`。
-- 新增或安装全局 skill 时，统一将完整实体目录放到本机 ai-profile 的 skills 目录（Windows 有 `D:\` 盘用 `D:\ai-profile\skills`，无 `D:\` 盘用 `C:\ai-profile\skills`，macOS / Linux 用 `~/ai-profile/skills`）；若通过 `npx skills` 等工具拉取，需将实体文件落地到该目录，避免在 skills 目录内保留指向外部目录的嵌套链接。
+- 新增或安装全局 skill 时，统一将完整实体目录放到本机 ai-profile 的 skills 目录（Windows 按 `D:\ai-profile\skills` → `E:\ai-profile\skills` → `C:\ai-profile\skills` 顺序定位本机实际目录，macOS / Linux 用 `~/ai-profile/skills`）；若通过 `npx skills` 等工具拉取，需将实体文件落地到该目录，避免在 skills 目录内保留指向外部目录的嵌套链接。
 - 当文件读取工具因工作区路径限制报错拒绝访问外部文件时，直接改用终端命令读取（Windows 用 `Get-Content -Encoding UTF8`，macOS / Linux 用 `cat`），无需再询问；修改工作区外的文件前仍需先征得我同意。

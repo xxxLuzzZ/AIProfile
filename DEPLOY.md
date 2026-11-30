@@ -24,9 +24,11 @@
 
 ### 第 0 步：确定本地档案目录并拉取仓库
 按当前操作系统确定统一档案根目录 `<PROFILE_ROOT>`：
-- **Windows**：检查是否存在 `D:\` 盘。
-  - 若存在 `D:\` → 使用 **`D:\ai-profile`**
-  - 若不存在 `D:\` → 使用 **`C:\ai-profile`**
+- **Windows**：先用 `[System.IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }` 列出本机所有可用本地硬盘盘符及剩余空间，按以下优先级选择：
+  1. 若存在可用 `D:\` → 默认 **`D:\ai-profile`**
+  2. 若无可用 `D:\`，但存在可用 `E:\` → 默认 **`E:\ai-profile`**
+  3. 若 `D:\`、`E:\` 均不可用：若还有其他非 C 盘，先列出所有盘符询问用户放哪个盘；若只有 `C:\` 盘 → 默认 **`C:\ai-profile`**
+  - **【确认提示】**：克隆前向用户报一下检测到的可用盘符和拟定目录（尤其当无 D 盘需要改用 E 盘 / 其他盘 / C 盘时），征得用户确认后再克隆。
 - **macOS / Linux**：使用 **`~/ai-profile`**
 
 如果当前是通过网页 URL 读取本文件，且本地尚未克隆仓库：
@@ -119,7 +121,7 @@ git clone https://github.com/xxxLuzzZ/AIProfile.git <PROFILE_ROOT>
 - 将 Clash 的通用覆写规则（`Merge.yaml`、`Script.js`、`dns_config.yaml`）同步到 Clash Verge Rev 目录（绝不碰订阅文件）。
 
 ### 第 3.5 步：本地项目记忆库（`memorysearch`）初始化（可选）
-1. 确认 `<PROFILE_ROOT>/memorysearch` 存在（规则与档案根目录一致：Windows 有 D 盘为 `D:\ai-profile\memorysearch`，无 D 盘为 `C:\ai-profile\memorysearch`，macOS/Linux 为 `~/ai-profile/memorysearch`）。
+1. 确认 `<PROFILE_ROOT>/memorysearch` 存在（规则与档案根目录一致：Windows 按 `D:\` → `E:\` → 询问/`C:\` 优先级确定 `<PROFILE_ROOT>\memorysearch`，macOS/Linux 为 `~/ai-profile/memorysearch`）。
 2. 如用户需要启用语义检索（`bash scripts/mem.sh search / index`），检查共享虚拟环境 `~/.memsearch-env` 是否已安装 `memsearch[onnx]`；若未安装，询问用户是否现在创建：
    - Windows：`python -m venv "$HOME/.memsearch-env"` 后用 `"$HOME/.memsearch-env/Scripts/python.exe" -m pip install "memsearch[onnx]"`
    - macOS / Linux：`python3 -m venv "$HOME/.memsearch-env"` 后用 `"$HOME/.memsearch-env/bin/python" -m pip install "memsearch[onnx]"`

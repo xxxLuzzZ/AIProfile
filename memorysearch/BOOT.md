@@ -2,8 +2,7 @@
 
 > **这个文件是给 AI 读的。** 用户会粘贴话术，点名「首次接入」或「先读某个项目的 handoff」。没有这句时，不要自行接入，也不要假装已经读过记忆库。
 > **记忆库位置 `<MEM_ROOT>`**（与 `ai-profile` 档案目录规则一致，不随工作区变化）：
-> - **Windows（存在 `D:\` 盘）**：`D:/ai-profile/memorysearch`
-> - **Windows（无 `D:\` 盘）**：`C:/ai-profile/memorysearch`
+> - **Windows（优先 `D:\` → 其次 `E:\` → 仅 C 盘用 `C:\`）**：`D:/ai-profile/memorysearch` / `E:/ai-profile/memorysearch` / `C:/ai-profile/memorysearch`
 > - **macOS / Linux**：`~/ai-profile/memorysearch`
 >
 > 最后核对：2026-11-27
@@ -183,8 +182,9 @@ cd "<MEM_DIR>" && for f in README.md ARCHITECTURE.md CONVENTIONS.md handoff.md; 
 
 ```
 MEM_ROOT = <PROFILE_ROOT>/memorysearch
-           ├─ Windows（有 D 盘）: D:/ai-profile/memorysearch
-           ├─ Windows（无 D 盘）: C:/ai-profile/memorysearch
+           ├─ Windows（优先 D 盘）: D:/ai-profile/memorysearch
+           ├─ Windows（其次 E 盘）: E:/ai-profile/memorysearch
+           ├─ Windows（仅 C 盘）  : C:/ai-profile/memorysearch
            └─ macOS / Linux     : ~/ai-profile/memorysearch
 MEM_DIR  = <MEM_ROOT>/projects/<项目名>    ← 由 PROJECTS.md 查得（仅留本机，不入 Git）
 代码目录  = MEM_DIR/PROJECT_ROOT 的内容

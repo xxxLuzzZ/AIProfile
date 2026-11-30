@@ -12,8 +12,9 @@
 先用你自己备份在网盘/U 盘里的 **Clash Verge Rev** 安装包完成安装并开启代理（默认 `http://127.0.0.1:7897`）。
 
 ### 2. 拉取档案到标准目录
-- **Windows（有 D 盘）**：`git clone https://github.com/xxxLuzzZ/AIProfile.git D:\ai-profile`
-- **Windows（无 D 盘）**：`git clone https://github.com/xxxLuzzZ/AIProfile.git C:\ai-profile`
+- **Windows（优先 D 盘）**：`git clone https://github.com/xxxLuzzZ/AIProfile.git D:\ai-profile`
+- **Windows（无 D 盘有 E 盘）**：`git clone https://github.com/xxxLuzzZ/AIProfile.git E:\ai-profile`
+- **Windows（只有 C 盘）**：`git clone https://github.com/xxxLuzzZ/AIProfile.git C:\ai-profile`
 - **macOS / Linux**：`git clone https://github.com/xxxLuzzZ/AIProfile.git ~/ai-profile`
 
 ### 3. 交给任意 AI 一键部署（或手动跑脚本）

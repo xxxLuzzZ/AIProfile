@@ -6,8 +6,9 @@
 ## 位置（与 `ai-profile` 档案目录规则一致）
 
 ```text
-Windows（有 D 盘） : D:/ai-profile/memorysearch/
-Windows（无 D 盘） : C:/ai-profile/memorysearch/
+Windows（优先 D 盘）   : D:/ai-profile/memorysearch/
+Windows（无 D 有 E 盘）: E:/ai-profile/memorysearch/
+Windows（只有 C 盘）   : C:/ai-profile/memorysearch/
 macOS / Linux     : ~/ai-profile/memorysearch/
 ```
 
