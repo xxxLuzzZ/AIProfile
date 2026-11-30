@@ -128,6 +128,23 @@ clients:
       rules_dir: "rules"
       skills_dir: "skills"
 
+  codex:
+    name: "Codex (CLI / 桌面端 / Orca 托管运行时共用 ~/.codex)"
+    official_url: "https://github.com/openai/codex"
+    config_dir:
+      windows: "%USERPROFILE%\\.codex"
+      macos: "~/.codex"
+      linux: "~/.codex"
+    links:
+      skills_dir: "skills"
+      skills_mode: "per_skill_link"
+      preserve_entries:
+        - ".system"
+      ignore_patterns:
+        - "remotion-*"
+      backup_dir: "skills-backup"
+      agents_file: "AGENTS.md"
+
 # 本地外挂项目记忆库（框架与模板随仓库同步，具体项目记忆仅留本机不入 Git）
 memorysearch:
   root:

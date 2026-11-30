@@ -175,6 +175,44 @@ check_link "Orca skills"        "$ORCA_DIR/antigravity-chat/config/skills" "$PRO
 check_link "Orca rules"         "$ORCA_DIR/antigravity-chat/config/rules"  "$PROFILE_ROOT/rules"
 check_link "Claude skills"      "$HOME/.claude/skills" "$PROFILE_ROOT/skills"
 
+# Codex per-skill symlinks & AGENTS.md
+codex_total=0
+codex_ok=0
+codex_bad=()
+for d in "$PROFILE_ROOT/skills"/*; do
+  [[ -d "$d" ]] || continue
+  sname="$(basename "$d")"
+  [[ "$sname" == .* ]] && continue
+  [[ "$sname" == remotion-* ]] && continue
+  [[ -f "$d/SKILL.md" ]] || continue
+  codex_total=$((codex_total + 1))
+  lp="$HOME/.codex/skills/$sname"
+  if [[ -L "$lp" && "$(readlink "$lp")" == "$d" ]]; then
+    codex_ok=$((codex_ok + 1))
+  else
+    codex_bad+=("$sname")
+  fi
+done
+if [[ "$codex_total" -gt 0 && "$codex_ok" -eq "$codex_total" ]]; then
+  row "OK" "Codex skills" "$codex_ok/$codex_total 已按子目录挂载 -> $PROFILE_ROOT/skills (保留 .system)"
+elif [[ "$codex_ok" -gt 0 ]]; then
+  row "WARN" "Codex skills" "仅 $codex_ok/$codex_total 已挂载（未挂载: ${codex_bad[*]} -> 运行 sync-profile.sh）"
+  WARN_COUNT=$((WARN_COUNT + 1))
+else
+  row "OPT" "Codex skills" "未挂载（运行 scripts/sync-profile.sh 按子目录挂载）"
+fi
+
+if [[ -L "$HOME/.codex/AGENTS.md" && "$(readlink "$HOME/.codex/AGENTS.md")" == "$PROFILE_ROOT/rules/AGENTS.md" ]]; then
+  row "OK" "Codex AGENTS.md" "-> $PROFILE_ROOT/rules/AGENTS.md"
+elif [[ -f "$HOME/.codex/AGENTS.md" ]] && cmp -s "$HOME/.codex/AGENTS.md" "$PROFILE_ROOT/rules/AGENTS.md" 2>/dev/null; then
+  row "OK" "Codex AGENTS.md" "已同步 ($HOME/.codex/AGENTS.md)"
+elif [[ -e "$HOME/.codex/AGENTS.md" ]]; then
+  row "WARN" "Codex AGENTS.md" "与档案 rules/AGENTS.md 内容不一致（运行 sync-profile.sh 同步）"
+  WARN_COUNT=$((WARN_COUNT + 1))
+else
+  row "OPT" "Codex AGENTS.md" "未同步（运行 scripts/sync-profile.sh 同步）"
+fi
+
 if [[ -x "$HOME/.memsearch-env/bin/memsearch" ]]; then
   row "OK" "memsearch venv" "已安装 ($HOME/.memsearch-env/bin/memsearch)"
 else

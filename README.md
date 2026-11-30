@@ -1,6 +1,6 @@
 # 个人 AI 配置档案（ai-profile）
 
-跨 **Windows / macOS / Linux** 的个人 AI 环境统一档案：集中管理全局 Rules、统一 Skill 库，以及 **Orca / Antigravity（含单独代理启动）/ Magpie / Clash Verge Rev** 的非敏感配置，并内置跨项目外挂记忆库框架（`memorysearch/`，具体项目记忆仅留本机不入库）。
+跨 **Windows / macOS / Linux** 的个人 AI 环境统一档案：集中管理全局 Rules（含 `~/.codex/AGENTS.md`）、统一 Skill 库（含 Codex 按子目录联结且保留 `.system`），以及 **Orca / Antigravity（含单独代理启动）/ Magpie / Clash Verge Rev** 的非敏感配置，并内置跨项目外挂记忆库框架（`memorysearch/`，具体项目记忆仅留本机不入库）。
 
 > **安全承诺**：本仓库**不包含**任何 API Key、账号登录态、机场订阅链接或公司内部规则。
 

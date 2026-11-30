@@ -240,6 +240,52 @@ foreach ($chk in @(
   }
 }
 
+# Codex per-skill junctions & AGENTS.md
+$codexSkillsDir = Join-Path $env:USERPROFILE '.codex\skills'
+$managedSkills = @(Get-ChildItem -LiteralPath (Join-Path $ProfileRoot 'skills') -Directory -ErrorAction SilentlyContinue | Where-Object {
+  ($_.Name -notlike '.*') -and ($_.Name -notlike 'remotion-*') -and (Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md'))
+} | Sort-Object Name)
+$codexOk = 0
+$codexBad = New-Object System.Collections.Generic.List[string]
+foreach ($ms in $managedSkills) {
+  $linkPath = Join-Path $codexSkillsDir $ms.Name
+  $expTgt = $ms.FullName.TrimEnd('\').ToLowerInvariant()
+  if (Test-Path -LiteralPath $linkPath) {
+    $it = Get-Item -LiteralPath $linkPath -Force
+    $tgt = ($it.Target | Select-Object -First 1)
+    if ($tgt -and $tgt.TrimEnd('\').ToLowerInvariant() -eq $expTgt) {
+      $codexOk++
+    } else {
+      $codexBad.Add($ms.Name)
+    }
+  } else {
+    $codexBad.Add($ms.Name)
+  }
+}
+if ($managedSkills.Count -gt 0 -and $codexOk -eq $managedSkills.Count) {
+  Write-Row 'OK' 'Codex skills' "$codexOk/$($managedSkills.Count) 已按子目录挂载 -> $ProfileRoot\skills (保留 .system)"
+} elseif ($codexOk -gt 0) {
+  Write-Row 'WARN' 'Codex skills' "仅 $codexOk/$($managedSkills.Count) 已挂载（未挂载: $($codexBad -join ', ') -> 运行 sync-profile.ps1）"
+  $warnings.Add('Codex skills 未全部挂载')
+} else {
+  Write-Row 'OPT' 'Codex skills' "未挂载（运行 scripts\sync-profile.ps1 按子目录挂载）"
+}
+
+$codexAgents = Join-Path $env:USERPROFILE '.codex\AGENTS.md'
+$srcAgents   = Join-Path $ProfileRoot 'rules\AGENTS.md'
+if ((Test-Path -LiteralPath $codexAgents) -and (Test-Path -LiteralPath $srcAgents)) {
+  $h1 = (Get-FileHash -LiteralPath $codexAgents -Algorithm SHA256).Hash
+  $h2 = (Get-FileHash -LiteralPath $srcAgents -Algorithm SHA256).Hash
+  if ($h1 -eq $h2) {
+    Write-Row 'OK' 'Codex AGENTS.md' "已同步 ($codexAgents)"
+  } else {
+    Write-Row 'WARN' 'Codex AGENTS.md' "与档案 rules\AGENTS.md 内容不一致（运行 sync-profile.ps1 同步）"
+    $warnings.Add('Codex AGENTS.md 内容不同步')
+  }
+} else {
+  Write-Row 'OPT' 'Codex AGENTS.md' "未同步（运行 scripts\sync-profile.ps1 同步）"
+}
+
 # memorysearch semantic venv
 $msVenv = Join-Path $env:USERPROFILE '.memsearch-env\Scripts\memsearch.exe'
 if (Test-Path $msVenv) {

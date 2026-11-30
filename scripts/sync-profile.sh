@@ -70,6 +70,7 @@ backup_if_exists() {
 ensure_symlink() {
   local link_path="$1"
   local target_path="$2"
+  local backup_dir="${3:-}"
 
   if [[ ! -e "$target_path" ]]; then
     echo "  [WARN]    Source missing: $target_path"
@@ -99,7 +100,20 @@ ensure_symlink() {
     fi
     rm "$link_path"
   elif [[ -e "$link_path" ]]; then
-    backup_if_exists "$link_path"
+    if [[ -n "$backup_dir" ]]; then
+      local leaf bak
+      leaf="$(basename "$link_path")"
+      bak="${backup_dir}/${leaf}.bak-${TIMESTAMP}"
+      if [[ "$DRY_RUN" -eq 1 ]]; then
+        echo "  [DRY-RUN] Backup (isolated): $link_path -> $bak"
+      else
+        mkdir -p "$backup_dir"
+        mv "$link_path" "$bak"
+        echo "  [BACKUP]  $link_path -> $bak"
+      fi
+    else
+      backup_if_exists "$link_path"
+    fi
   fi
 
   if [[ "$DRY_RUN" -eq 1 ]]; then
@@ -286,8 +300,40 @@ else
   CLASH_DIR="$HOME/.config/io.github.clash-verge-rev.clash-verge-rev"
 fi
 
+sync_per_skill_symlinks() {
+  local src_skills_dir="$1"
+  local dst_skills_dir="$2"
+  local backup_root="$3"
+
+  if [[ ! -d "$src_skills_dir" ]]; then
+    echo "  [WARN]    Source skills dir missing: $src_skills_dir"
+    return
+  fi
+  if [[ -L "$dst_skills_dir" ]]; then
+    echo "  [WARN]    $dst_skills_dir is a symlink; skipped per-skill linking to avoid clobbering .system"
+    return
+  fi
+  if [[ ! -d "$dst_skills_dir" ]]; then
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+      echo "  [DRY-RUN] mkdir -p $dst_skills_dir"
+    else
+      mkdir -p "$dst_skills_dir"
+    fi
+  fi
+
+  local d name
+  for d in "$src_skills_dir"/*; do
+    [[ -d "$d" ]] || continue
+    name="$(basename "$d")"
+    [[ "$name" == .* ]] && continue
+    [[ "$name" == remotion-* ]] && continue
+    [[ -f "$d/SKILL.md" ]] || continue
+    ensure_symlink "$dst_skills_dir/$name" "$d" "$backup_root"
+  done
+}
+
 # 1. Antigravity
-echo "[1/5] Antigravity"
+echo "[1/6] Antigravity"
 AGY_BIN="$(find_antigravity_bin)"
 GEMINI_CFG="$HOME/.gemini/config"
 if [[ -n "$AGY_BIN" || -d "$HOME/.gemini" ]]; then
@@ -315,7 +361,7 @@ else
 fi
 
 # 2. Orca
-echo "[2/5] Orca"
+echo "[2/6] Orca"
 if [[ -d "$ORCA_DIR" || -d "/Applications/Orca.app" ]]; then
   ORCA_CFG="$ORCA_DIR/antigravity-chat/config"
   ensure_symlink "$ORCA_CFG/rules" "$RULES_SRC"
@@ -325,7 +371,7 @@ else
 fi
 
 # 3. Claude Code
-echo "[3/5] Claude Code"
+echo "[3/6] Claude Code"
 if [[ "$INCLUDE_CLAUDE" -eq 1 || -d "$HOME/.claude" ]] || command -v claude >/dev/null 2>&1; then
   ensure_symlink "$HOME/.claude/skills" "$SKILLS_SRC"
   ensure_symlink "$HOME/.claude/CLAUDE.md" "$AGENTS_SRC"
@@ -333,8 +379,13 @@ else
   echo "  [SKIP]    Claude Code not detected. Re-run after installing Claude, or pass --include-claude."
 fi
 
-# 4. Magpie
-echo "[4/5] Magpie"
+# 4. Codex (Always pre-wired per-skill so ~/.codex/skills/.system stays untouched)
+echo "[4/6] Codex"
+sync_per_skill_symlinks "$SKILLS_SRC" "$HOME/.codex/skills" "$HOME/.codex/skills-backup"
+ensure_symlink "$HOME/.codex/AGENTS.md" "$AGENTS_SRC"
+
+# 5. Magpie
+echo "[5/6] Magpie"
 MAGPIE_DIR="$HOME/.config/magpie"
 if [[ -d "$MAGPIE_DIR" || -n "$(find_magpie_bin)" ]]; then
   if [[ "$SKIP_CONFIGS" -eq 0 ]]; then
@@ -346,8 +397,8 @@ else
   echo "  [SKIP]    Magpie not detected"
 fi
 
-# 5. Clash Verge Rev
-echo "[5/5] Clash Verge Rev"
+# 6. Clash Verge Rev
+echo "[6/6] Clash Verge Rev"
 if [[ -d "$CLASH_DIR" ]]; then
   if [[ "$SKIP_CONFIGS" -eq 0 ]]; then
     copy_with_backup "$PROFILE_ROOT/configs/clash/Merge.yaml" "$CLASH_DIR/profiles/Merge.yaml"

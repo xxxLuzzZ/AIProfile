@@ -2,7 +2,7 @@
 .SYNOPSIS
   Windows AI Profile Sync & Unified Skill Mapper (Idempotent)
 .DESCRIPTION
-  Maps unified rules/ and skills/ to Antigravity, Orca, and Claude Code,
+  Maps unified rules/ and skills/ to Antigravity, Orca, Claude Code, and Codex (per-skill junctions preserving .system),
   merges safe non-secret configs for Antigravity, Magpie, and Clash Verge Rev,
   and generates ONLY the proxy-launched Antigravity shortcut (removing non-proxy duplicates).
   Reads <PROFILE_ROOT>\proxy.local.json if -ProxyUrl is not explicitly passed.
@@ -78,7 +78,7 @@ function Backup-ItemIfExists([string]$path) {
   }
 }
 
-function Ensure-DirJunction([string]$linkPath, [string]$targetPath) {
+function Ensure-DirJunction([string]$linkPath, [string]$targetPath, [string]$BackupDir = '') {
   if (-not (Test-Path -LiteralPath $targetPath)) {
     Write-Host "  [WARN]    Source missing: $targetPath" -ForegroundColor Red
     return
@@ -106,7 +106,21 @@ function Ensure-DirJunction([string]$linkPath, [string]$targetPath) {
       }
       [System.IO.Directory]::Delete($linkPath)
     } else {
-      Backup-ItemIfExists $linkPath
+      if ($BackupDir) {
+        $leaf = Split-Path -Leaf $linkPath
+        $bak = Join-Path $BackupDir "$leaf.bak-$Timestamp"
+        if ($DryRun) {
+          Write-Host "  [DRY-RUN] Backup (isolated): $linkPath -> $bak" -ForegroundColor DarkYellow
+        } else {
+          if (-not (Test-Path -LiteralPath $BackupDir)) {
+            New-Item -ItemType Directory -Path $BackupDir -Force | Out-Null
+          }
+          Move-Item -LiteralPath $linkPath -Destination $bak -Force
+          Write-Host "  [BACKUP]  $linkPath -> $bak" -ForegroundColor DarkYellow
+        }
+      } else {
+        Backup-ItemIfExists $linkPath
+      }
     }
   }
 
@@ -115,6 +129,36 @@ function Ensure-DirJunction([string]$linkPath, [string]$targetPath) {
   } else {
     New-Item -ItemType Junction -Path $linkPath -Target $targetPath | Out-Null
     Write-Host "  [LINKED]  $linkPath -> $targetPath" -ForegroundColor Green
+  }
+}
+
+function Sync-PerSkillJunctions([string]$srcSkillsDir, [string]$dstSkillsDir, [string]$backupRoot) {
+  if (-not (Test-Path -LiteralPath $srcSkillsDir)) {
+    Write-Host "  [WARN]    Source skills dir missing: $srcSkillsDir" -ForegroundColor Red
+    return
+  }
+  if (Test-Path -LiteralPath $dstSkillsDir) {
+    $dstItem = Get-Item -LiteralPath $dstSkillsDir -Force
+    if ($dstItem.LinkType -in @('Junction', 'SymbolicLink')) {
+      Write-Host "  [WARN]    $dstSkillsDir is a link ($($dstItem.Target)); skipped per-skill linking to avoid clobbering .system" -ForegroundColor Yellow
+      return
+    }
+  } else {
+    if ($DryRun) {
+      Write-Host "  [DRY-RUN] Create dir: $dstSkillsDir" -ForegroundColor Gray
+    } else {
+      New-Item -ItemType Directory -Path $dstSkillsDir -Force | Out-Null
+    }
+  }
+
+  $skillDirs = Get-ChildItem -LiteralPath $srcSkillsDir -Directory | Where-Object {
+    ($_.Name -notlike '.*') -and
+    ($_.Name -notlike 'remotion-*') -and
+    (Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md'))
+  } | Sort-Object Name
+
+  foreach ($sd in $skillDirs) {
+    Ensure-DirJunction (Join-Path $dstSkillsDir $sd.Name) $sd.FullName $backupRoot
   }
 }
 
@@ -300,7 +344,7 @@ if ($OnlyProxyLauncher) {
 }
 
 # 1. Antigravity
-Write-Host "[1/5] Antigravity" -ForegroundColor White
+Write-Host "[1/6] Antigravity" -ForegroundColor White
 $agyExe = Find-AntigravityExe
 $geminiConfigDir = Join-Path $env:USERPROFILE '.gemini\config'
 if ($agyExe -or (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.gemini'))) {
@@ -335,7 +379,7 @@ if ($agyExe -or (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.gemini')))
 }
 
 # 2. Orca
-Write-Host "[2/5] Orca" -ForegroundColor White
+Write-Host "[2/6] Orca" -ForegroundColor White
 $orcaAppDir = Join-Path $env:APPDATA 'orca'
 $orcaExe = Join-Path $env:LOCALAPPDATA 'Programs\orca\Orca.exe'
 if ((Test-Path -LiteralPath $orcaAppDir) -or (Test-Path -LiteralPath $orcaExe)) {
@@ -347,7 +391,7 @@ if ((Test-Path -LiteralPath $orcaAppDir) -or (Test-Path -LiteralPath $orcaExe)) 
 }
 
 # 3. Claude Code (Optional / Future-proof)
-Write-Host "[3/5] Claude Code" -ForegroundColor White
+Write-Host "[3/6] Claude Code" -ForegroundColor White
 $claudeDir = Join-Path $env:USERPROFILE '.claude'
 $claudeCmd = Get-Command claude -ErrorAction SilentlyContinue
 if ($IncludeClaude -or (Test-Path -LiteralPath $claudeDir) -or $claudeCmd) {
@@ -357,8 +401,16 @@ if ($IncludeClaude -or (Test-Path -LiteralPath $claudeDir) -or $claudeCmd) {
   Write-Host "  [SKIP]    Claude Code not detected. Re-run this script after installing Claude, or pass -IncludeClaude." -ForegroundColor DarkGray
 }
 
-# 4. Magpie
-Write-Host "[4/5] Magpie" -ForegroundColor White
+# 4. Codex (Always pre-wired per-skill so ~/.codex/skills/.system stays untouched)
+Write-Host "[4/6] Codex" -ForegroundColor White
+$codexDir = Join-Path $env:USERPROFILE '.codex'
+$codexSkillsDir = Join-Path $codexDir 'skills'
+$codexBackupDir = Join-Path $codexDir 'skills-backup'
+Sync-PerSkillJunctions $SkillsSrc $codexSkillsDir $codexBackupDir
+Sync-FileWithBackup $AgentsSrc (Join-Path $codexDir 'AGENTS.md')
+
+# 5. Magpie
+Write-Host "[5/6] Magpie" -ForegroundColor White
 $magpieDir = Join-Path $env:USERPROFILE '.config\magpie'
 $magpieExeCheck = Find-MagpieExe
 if ((Test-Path -LiteralPath $magpieDir) -or $magpieExeCheck) {
@@ -373,8 +425,8 @@ if ((Test-Path -LiteralPath $magpieDir) -or $magpieExeCheck) {
   Write-Host "  [SKIP]    Magpie not detected" -ForegroundColor DarkGray
 }
 
-# 5. Clash Verge Rev
-Write-Host "[5/5] Clash Verge Rev" -ForegroundColor White
+# 6. Clash Verge Rev
+Write-Host "[6/6] Clash Verge Rev" -ForegroundColor White
 $clashDir = Join-Path $env:APPDATA 'io.github.clash-verge-rev.clash-verge-rev'
 if (Test-Path -LiteralPath $clashDir) {
   if (-not $SkipConfigs) {

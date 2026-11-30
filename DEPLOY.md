@@ -110,8 +110,8 @@ git clone https://github.com/xxxLuzzZ/AIProfile.git <PROFILE_ROOT>
    - 如果用户本机代理端口不是 `7897`，可先运行 `.\scripts\set-proxy-port.ps1 -Port <端口>`（或 `./scripts/set-proxy-port.sh <端口>`），或直接传 `-ProxyUrl` / `--proxy-url`。
 
 脚本会自动完成以下全部工作：
-- 将 `<PROFILE_ROOT>/skills` 统一映射到 Antigravity、Orca（及已安装或指定的 Claude Code）；
-- 将 `<PROFILE_ROOT>/rules`（含 `AGENTS.md`）统一映射到 Antigravity、Orca，并将 `AGENTS.md` 同步为 Claude Code 的 `~/.claude/CLAUDE.md`；
+- 将 `<PROFILE_ROOT>/skills` 统一映射到 Antigravity、Orca（及已安装或指定的 Claude Code），并**按单个 skill 子目录**联结到 Codex 的 `~/.codex/skills/<skill名>`（保留 Codex 内置 `.system` 不动，旧同名副本备份到 `~/.codex/skills-backup/` 以免重复加载）；
+- 将 `<PROFILE_ROOT>/rules`（含 `AGENTS.md`）统一映射到 Antigravity、Orca，将 `AGENTS.md` 同步到 `~/.codex/AGENTS.md`（及 Claude Code 的 `~/.claude/CLAUDE.md`）；
 - 深度合并 Antigravity 与 Magpie 的无敏感通用配置（保留本机已有字段不覆盖）；
 - 自动定位本机 Magpie 可执行文件路径，生成 Antigravity 的 `mcp_config.json`；
 - **Antigravity 快捷方式规范（只保留带代理启动的版本）**：
@@ -131,7 +131,7 @@ git clone https://github.com/xxxLuzzZ/AIProfile.git <PROFILE_ROOT>
 ### 第 4 步：部署后验收自检与代理端口确认（必问）
 重跑一次 `scripts/check-env.ps1`（Win）或 `scripts/check-env.sh`（Mac/Linux），向用户逐项汇报：
 1. 基础运行时（Git / Node / Python）与代理端口状态均正常。
-2. Antigravity / Orca /（Claude Code）的 `skills` 与 `rules` 链接均指向 `<PROFILE_ROOT>` 且可正常列出内容。
+2. Antigravity / Orca / Codex /（Claude Code）的 `skills` 与 `rules` / `AGENTS.md` 均指向或同步自 `<PROFILE_ROOT>` 且可正常列出内容（Codex 按子目录联结且保留 `.system`）。
 3. Orca `agent-runtimes`（`claude` / `codex` / `antigravity`）中已安装项的 `.install-complete.json` 校验通过。
 4. **Antigravity 快捷方式核验**：桌面/菜单中**仅保留 `Antigravity (Proxy)` 代理启动快捷方式**，无代理重复快捷方式已清理。
 5. `memorysearch/BOOT.md` 可访问且 `memorysearch/projects/` 未被 Git 跟踪。
