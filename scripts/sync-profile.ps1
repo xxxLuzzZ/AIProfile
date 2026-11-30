@@ -2,7 +2,7 @@
 .SYNOPSIS
   Windows AI Profile Sync & Unified Skill Mapper (Idempotent)
 .DESCRIPTION
-  Maps unified rules/ and skills/ to Antigravity, Orca, Claude Code, and Codex (per-skill junctions preserving .system),
+  Maps unified rules/ and skills/ to Antigravity, Orca, Claude Code, and Codex (~/.codex/skills/ai-profile preserving .system),
   merges safe non-secret configs for Antigravity, Magpie, and Clash Verge Rev,
   and generates ONLY the proxy-launched Antigravity shortcut (removing non-proxy duplicates).
   Reads <PROFILE_ROOT>\proxy.local.json if -ProxyUrl is not explicitly passed.
@@ -132,7 +132,7 @@ function Ensure-DirJunction([string]$linkPath, [string]$targetPath, [string]$Bac
   }
 }
 
-function Sync-PerSkillJunctions([string]$srcSkillsDir, [string]$dstSkillsDir, [string]$backupRoot) {
+function Sync-CodexNestedSkillsJunction([string]$srcSkillsDir, [string]$dstSkillsDir, [string]$backupRoot) {
   if (-not (Test-Path -LiteralPath $srcSkillsDir)) {
     Write-Host "  [WARN]    Source skills dir missing: $srcSkillsDir" -ForegroundColor Red
     return
@@ -140,8 +140,24 @@ function Sync-PerSkillJunctions([string]$srcSkillsDir, [string]$dstSkillsDir, [s
   if (Test-Path -LiteralPath $dstSkillsDir) {
     $dstItem = Get-Item -LiteralPath $dstSkillsDir -Force
     if ($dstItem.LinkType -in @('Junction', 'SymbolicLink')) {
-      Write-Host "  [WARN]    $dstSkillsDir is a link ($($dstItem.Target)); skipped per-skill linking to avoid clobbering .system" -ForegroundColor Yellow
+      Write-Host "  [WARN]    $dstSkillsDir is a link ($($dstItem.Target)); skipped nested linking to avoid clobbering .system" -ForegroundColor Yellow
       return
+    }
+    # Clean up legacy per-skill junctions pointing inside $srcSkillsDir so Codex will not load duplicates
+    $srcPrefix = (Normalize-PathStr $srcSkillsDir) + '\'
+    Get-ChildItem -LiteralPath $dstSkillsDir -Force -ErrorAction SilentlyContinue | ForEach-Object {
+      if ($_.Name -eq 'ai-profile' -or $_.Name -eq '.system') { return }
+      if ($_.LinkType -in @('Junction', 'SymbolicLink')) {
+        $tgt = ($_.Target | Select-Object -First 1)
+        if ($tgt -and (Normalize-PathStr $tgt).StartsWith($srcPrefix)) {
+          if ($DryRun) {
+            Write-Host "  [DRY-RUN] Remove legacy per-skill link: $($_.FullName) -> $tgt" -ForegroundColor Yellow
+          } else {
+            [System.IO.Directory]::Delete($_.FullName)
+            Write-Host "  [CLEAN]   Removed legacy per-skill link: $($_.FullName)" -ForegroundColor Yellow
+          }
+        }
+      }
     }
   } else {
     if ($DryRun) {
@@ -151,15 +167,7 @@ function Sync-PerSkillJunctions([string]$srcSkillsDir, [string]$dstSkillsDir, [s
     }
   }
 
-  $skillDirs = Get-ChildItem -LiteralPath $srcSkillsDir -Directory | Where-Object {
-    ($_.Name -notlike '.*') -and
-    ($_.Name -notlike 'remotion-*') -and
-    (Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md'))
-  } | Sort-Object Name
-
-  foreach ($sd in $skillDirs) {
-    Ensure-DirJunction (Join-Path $dstSkillsDir $sd.Name) $sd.FullName $backupRoot
-  }
+  Ensure-DirJunction (Join-Path $dstSkillsDir 'ai-profile') $srcSkillsDir $backupRoot
 }
 
 function Sync-FileWithBackup([string]$srcFile, [string]$dstFile) {
@@ -401,12 +409,12 @@ if ($IncludeClaude -or (Test-Path -LiteralPath $claudeDir) -or $claudeCmd) {
   Write-Host "  [SKIP]    Claude Code not detected. Re-run this script after installing Claude, or pass -IncludeClaude." -ForegroundColor DarkGray
 }
 
-# 4. Codex (Always pre-wired per-skill so ~/.codex/skills/.system stays untouched)
+# 4. Codex (Single nested junction ~/.codex/skills/ai-profile -> skills/ so .system stays untouched & new skills auto-discover)
 Write-Host "[4/6] Codex" -ForegroundColor White
 $codexDir = Join-Path $env:USERPROFILE '.codex'
 $codexSkillsDir = Join-Path $codexDir 'skills'
 $codexBackupDir = Join-Path $codexDir 'skills-backup'
-Sync-PerSkillJunctions $SkillsSrc $codexSkillsDir $codexBackupDir
+Sync-CodexNestedSkillsJunction $SkillsSrc $codexSkillsDir $codexBackupDir
 Sync-FileWithBackup $AgentsSrc (Join-Path $codexDir 'AGENTS.md')
 
 # 5. Magpie

@@ -175,31 +175,15 @@ check_link "Orca skills"        "$ORCA_DIR/antigravity-chat/config/skills" "$PRO
 check_link "Orca rules"         "$ORCA_DIR/antigravity-chat/config/rules"  "$PROFILE_ROOT/rules"
 check_link "Claude skills"      "$HOME/.claude/skills" "$PROFILE_ROOT/skills"
 
-# Codex per-skill symlinks & AGENTS.md
-codex_total=0
-codex_ok=0
-codex_bad=()
-for d in "$PROFILE_ROOT/skills"/*; do
-  [[ -d "$d" ]] || continue
-  sname="$(basename "$d")"
-  [[ "$sname" == .* ]] && continue
-  [[ "$sname" == remotion-* ]] && continue
-  [[ -f "$d/SKILL.md" ]] || continue
-  codex_total=$((codex_total + 1))
-  lp="$HOME/.codex/skills/$sname"
-  if [[ -L "$lp" && "$(readlink "$lp")" == "$d" ]]; then
-    codex_ok=$((codex_ok + 1))
-  else
-    codex_bad+=("$sname")
-  fi
-done
-if [[ "$codex_total" -gt 0 && "$codex_ok" -eq "$codex_total" ]]; then
-  row "OK" "Codex skills" "$codex_ok/$codex_total 已按子目录挂载 -> $PROFILE_ROOT/skills (保留 .system)"
-elif [[ "$codex_ok" -gt 0 ]]; then
-  row "WARN" "Codex skills" "仅 $codex_ok/$codex_total 已挂载（未挂载: ${codex_bad[*]} -> 运行 sync-profile.sh）"
+# Codex nested skills symlink (~/.codex/skills/ai-profile -> <PROFILE_ROOT>/skills) & AGENTS.md
+codex_nested="$HOME/.codex/skills/ai-profile"
+if [[ -L "$codex_nested" && "$(readlink "$codex_nested")" == "$PROFILE_ROOT/skills" ]]; then
+  row "OK" "Codex skills" "~/.codex/skills/ai-profile -> $PROFILE_ROOT/skills (保留 .system，新增 skill 自动生效)"
+elif [[ -e "$codex_nested" || -L "$codex_nested" ]]; then
+  row "WARN" "Codex skills" "当前指向与 $PROFILE_ROOT/skills 不一致（运行 sync-profile.sh 切换）"
   WARN_COUNT=$((WARN_COUNT + 1))
 else
-  row "OPT" "Codex skills" "未挂载（运行 scripts/sync-profile.sh 按子目录挂载）"
+  row "OPT" "Codex skills" "未挂载（运行 scripts/sync-profile.sh 挂载 ~/.codex/skills/ai-profile）"
 fi
 
 if [[ -L "$HOME/.codex/AGENTS.md" && "$(readlink "$HOME/.codex/AGENTS.md")" == "$PROFILE_ROOT/rules/AGENTS.md" ]]; then

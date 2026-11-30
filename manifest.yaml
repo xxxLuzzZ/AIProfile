@@ -136,12 +136,11 @@ clients:
       macos: "~/.codex"
       linux: "~/.codex"
     links:
-      skills_dir: "skills"
-      skills_mode: "per_skill_link"
+      skills_dir: "skills/ai-profile"
+      skills_mode: "nested_root_link"
+      note: "Codex 递归扫描 ~/.codex/skills（最多 6 层），将 skills/ai-profile 整目录联结到 <PROFILE_ROOT>/skills，保留 .system 且新增 skill 自动生效"
       preserve_entries:
         - ".system"
-      ignore_patterns:
-        - "remotion-*"
       backup_dir: "skills-backup"
       agents_file: "AGENTS.md"
 

@@ -300,7 +300,7 @@ else
   CLASH_DIR="$HOME/.config/io.github.clash-verge-rev.clash-verge-rev"
 fi
 
-sync_per_skill_symlinks() {
+sync_codex_nested_skills_symlink() {
   local src_skills_dir="$1"
   local dst_skills_dir="$2"
   local backup_root="$3"
@@ -310,7 +310,7 @@ sync_per_skill_symlinks() {
     return
   fi
   if [[ -L "$dst_skills_dir" ]]; then
-    echo "  [WARN]    $dst_skills_dir is a symlink; skipped per-skill linking to avoid clobbering .system"
+    echo "  [WARN]    $dst_skills_dir is a symlink; skipped nested linking to avoid clobbering .system"
     return
   fi
   if [[ ! -d "$dst_skills_dir" ]]; then
@@ -319,17 +319,26 @@ sync_per_skill_symlinks() {
     else
       mkdir -p "$dst_skills_dir"
     fi
+  else
+    # Clean up legacy per-skill symlinks pointing inside $src_skills_dir to avoid duplicates
+    local item name cur
+    for item in "$dst_skills_dir"/*; do
+      [[ -L "$item" ]] || continue
+      name="$(basename "$item")"
+      [[ "$name" == "ai-profile" || "$name" == ".system" ]] && continue
+      cur="$(readlink "$item")"
+      if [[ "$cur" == "$src_skills_dir/"* ]]; then
+        if [[ "$DRY_RUN" -eq 1 ]]; then
+          echo "  [DRY-RUN] Remove legacy per-skill link: $item -> $cur"
+        else
+          rm "$item"
+          echo "  [CLEAN]   Removed legacy per-skill link: $item"
+        fi
+      fi
+    done
   fi
 
-  local d name
-  for d in "$src_skills_dir"/*; do
-    [[ -d "$d" ]] || continue
-    name="$(basename "$d")"
-    [[ "$name" == .* ]] && continue
-    [[ "$name" == remotion-* ]] && continue
-    [[ -f "$d/SKILL.md" ]] || continue
-    ensure_symlink "$dst_skills_dir/$name" "$d" "$backup_root"
-  done
+  ensure_symlink "$dst_skills_dir/ai-profile" "$src_skills_dir" "$backup_root"
 }
 
 # 1. Antigravity
@@ -379,9 +388,9 @@ else
   echo "  [SKIP]    Claude Code not detected. Re-run after installing Claude, or pass --include-claude."
 fi
 
-# 4. Codex (Always pre-wired per-skill so ~/.codex/skills/.system stays untouched)
+# 4. Codex (Single nested symlink ~/.codex/skills/ai-profile -> skills/ so .system stays untouched & new skills auto-discover)
 echo "[4/6] Codex"
-sync_per_skill_symlinks "$SKILLS_SRC" "$HOME/.codex/skills" "$HOME/.codex/skills-backup"
+sync_codex_nested_skills_symlink "$SKILLS_SRC" "$HOME/.codex/skills" "$HOME/.codex/skills-backup"
 ensure_symlink "$HOME/.codex/AGENTS.md" "$AGENTS_SRC"
 
 # 5. Magpie
