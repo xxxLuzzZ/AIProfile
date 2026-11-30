@@ -29,6 +29,7 @@ ARCH_NAME="$(uname -m)"
 
 MISSING_COUNT=0
 WARN_COUNT=0
+MISSING_RT=0
 
 row() {
   local status="$1" name="$2" detail="$3"
@@ -125,6 +126,7 @@ fi
 [[ -d "$HOME/.gemini" || -d "/Applications/Antigravity.app" ]] && row "OK" "Antigravity" "$HOME/.gemini" || row "MISS" "Antigravity" "未检测到"
 [[ -d "$HOME/.config/magpie" || -d "/Applications/Magpie.app" ]] && row "OK" "Magpie" "$HOME/.config/magpie" || row "MISS" "Magpie" "未检测到"
 command -v claude >/dev/null 2>&1 && row "OK" "Claude Code CLI" "$(command -v claude)" || row "OPT" "Claude Code CLI" "未全局安装（可选）"
+command -v codex >/dev/null 2>&1 && row "OK" "Codex CLI" "$(command -v codex)" || row "OPT" "Codex CLI" "未全局安装（可选）"
 
 echo ""
 echo "[4/5] Orca 托管运行时 (agent-runtimes)"
@@ -132,7 +134,8 @@ RT_ROOT="$ORCA_DIR/agent-runtimes"
 for ag in claude codex antigravity; do
   ag_dir="$RT_ROOT/$ag"
   if [[ ! -d "$ag_dir" ]]; then
-    row "OPT" "orca/$ag" "尚未安装 -> 可用 scripts/install-orca-runtimes.sh --agent $ag 加速安装"
+    row "MISS" "orca/$ag" "未安装 -> 询问用户后可用 scripts/install-orca-runtimes.sh --agent $ag 安装"
+    MISSING_RT=$((MISSING_RT + 1))
     continue
   fi
   found_vers=""
@@ -145,6 +148,7 @@ for ag in claude codex antigravity; do
     row "OK" "orca/$ag" "已就绪 (版本: $found_vers)"
   else
     row "WARN" "orca/$ag" "目录存在但缺少 .install-complete.json"
+    MISSING_RT=$((MISSING_RT + 1))
     WARN_COUNT=$((WARN_COUNT + 1))
   fi
 done
@@ -178,8 +182,8 @@ else
 fi
 
 echo ""
-if [[ "$MISSING_COUNT" -eq 0 && "$WARN_COUNT" -eq 0 ]]; then
-  echo "[PASS] 所有核心 AI 环境检查项通过！"
+if [[ "$MISSING_COUNT" -eq 0 && "$WARN_COUNT" -eq 0 && "$MISSING_RT" -eq 0 ]]; then
+  echo "[PASS] 所有核心 AI 环境与 Orca 运行时检查项通过！"
 else
-  echo "[SUMMARY] 缺少核心依赖: $MISSING_COUNT | 需留意项: $WARN_COUNT"
+  echo "[SUMMARY] 缺少核心依赖: $MISSING_COUNT | 待确认安装的 Orca 运行时: $MISSING_RT | 需留意项: $WARN_COUNT"
 fi

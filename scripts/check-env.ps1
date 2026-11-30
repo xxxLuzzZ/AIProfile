@@ -32,6 +32,7 @@ if ([string]::IsNullOrWhiteSpace($ProxyUrl)) {
 }
 $missingRequired = [System.Collections.Generic.List[string]]::new()
 $warnings        = [System.Collections.Generic.List[string]]::new()
+$missingRuntimes = [System.Collections.Generic.List[string]]::new()
 
 function Write-Row([string]$status, [string]$name, [string]$detail) {
   $color = switch ($status) {
@@ -165,6 +166,9 @@ foreach ($c in $clients) {
 $claudeCli = Get-Command claude -ErrorAction SilentlyContinue
 if ($claudeCli) { Write-Row 'OK' 'Claude Code CLI' $claudeCli.Source }
 else            { Write-Row 'OPT' 'Claude Code CLI' "未全局安装（可在 Orca 内使用托管版，或 npm i -g @anthropic-ai/claude-code）" }
+$codexCli = Get-Command codex -ErrorAction SilentlyContinue
+if ($codexCli)  { Write-Row 'OK' 'Codex CLI' $codexCli.Source }
+else            { Write-Row 'OPT' 'Codex CLI' "未全局安装（可在 Orca 内使用托管版，或 npm i -g @openai/codex）" }
 
 # 4. Orca Managed Runtimes
 Write-Host "`n[4/5] Orca 托管运行时 (agent-runtimes)" -ForegroundColor White
@@ -172,7 +176,8 @@ $rtRoot = Join-Path $env:APPDATA 'orca\agent-runtimes'
 foreach ($ag in @('claude', 'codex', 'antigravity')) {
   $agDir = Join-Path $rtRoot $ag
   if (-not (Test-Path $agDir)) {
-    Write-Row 'OPT' "orca/$ag" "尚未安装 -> 可用 scripts\install-orca-runtimes.ps1 -Agent $ag 加速安装"
+    Write-Row 'MISS' "orca/$ag" "未安装 -> 询问用户后可用 scripts\install-orca-runtimes.ps1 -Agent $ag 安装"
+    $missingRuntimes.Add("orca/$ag (未安装)")
     continue
   }
   $validVers = @()
@@ -197,6 +202,7 @@ foreach ($ag in @('claude', 'codex', 'antigravity')) {
   } else {
     Write-Row 'WARN' "orca/$ag" "目录存在但缺少有效 .install-complete.json -> 可用 install-orca-runtimes.ps1 修复/安装"
     $warnings.Add("orca/$ag 运行时不完整")
+    $missingRuntimes.Add("orca/$ag (不完整)")
   }
 }
 
@@ -243,12 +249,16 @@ if (Test-Path $msVenv) {
 }
 
 Write-Host ""
-if ($missingRequired.Count -eq 0 -and $warnings.Count -eq 0) {
-  Write-Host "[PASS] 所有核心 AI 环境检查项通过！" -ForegroundColor Green
+if ($missingRequired.Count -eq 0 -and $warnings.Count -eq 0 -and $missingRuntimes.Count -eq 0) {
+  Write-Host "[PASS] 所有核心 AI 环境与 Orca 运行时检查项通过！" -ForegroundColor Green
 } else {
   if ($missingRequired.Count -gt 0) {
     Write-Host "[ACTION NEEDED] 缺少核心依赖 ($($missingRequired.Count)):" -ForegroundColor Red
     foreach ($m in $missingRequired) { Write-Host "  - $m" -ForegroundColor Red }
+  }
+  if ($missingRuntimes.Count -gt 0) {
+    Write-Host "[CONFIRM INSTALL] 待确认安装的 Orca 托管运行时 ($($missingRuntimes.Count)):" -ForegroundColor Cyan
+    foreach ($r in $missingRuntimes) { Write-Host "  - $r" -ForegroundColor Cyan }
   }
   if ($warnings.Count -gt 0) {
     Write-Host "[WARN] 需留意项 ($($warnings.Count)):" -ForegroundColor Yellow

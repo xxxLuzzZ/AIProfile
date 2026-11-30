@@ -57,27 +57,41 @@ git clone https://github.com/xxxLuzzZ/AIProfile.git <PROFILE_ROOT>
 > **处理方式**：把检查报告展示给用户。若缺少核心依赖（如 Node.js、Python 3、Git）或代理未开启，先按 `manifest.yaml` 中 `environment` 的对应平台命令征求用户同意后补齐：
 > - 若本机尚未安装 **Clash Verge Rev**，引导或从官方源安装：`https://github.com/clash-verge-rev/clash-verge-rev/releases/latest`（Windows `winget install ClashVergeRev.ClashVergeRev`，macOS `brew install --cask clash-verge-rev`）；如用户已通过本地备份包破冰并开启代理，直接进入下一步。
 
-### 第 2 步：检查并按需下载安装客户端（官方源）
-根据第 1 步体检结果，列出已安装/未安装客户端，询问用户需要安装哪几个：
-- **Orca**：`https://github.com/stablyai/orca/releases/latest`
-- **Antigravity**：`https://antigravity.google`
-- **Magpie**：`https://usemagpie.ai`
-- **Claude Code CLI（可选）**：`npm install -g @anthropic-ai/claude-code`
+### 第 2 步：客户端与 Orca 内置工具检测汇报 + 确认安装（必问，禁止静默跳过）
+根据第 1 步 `check-env` 的实测结果，**必须先向用户汇报一张完整的检测状态表**，覆盖以下三类工具的「已安装（版本/路径）」或「未安装 / 不完整」状态：
 
-> **注意**：写入客户端配置前，建议先确认对应客户端已关闭，避免客户端退出时把刚写入的配置覆盖回旧状态。
+1. **桌面客户端（官方源）**：
+   - **Clash Verge Rev**：`https://github.com/clash-verge-rev/clash-verge-rev/releases/latest`
+   - **Orca**：`https://github.com/stablyai/orca/releases/latest`
+   - **Antigravity**：`https://antigravity.google`
+   - **Magpie**：`https://usemagpie.ai`
+2. **Orca 托管运行时（`agent-runtimes`，对应 Orca 里的 Claude / Codex / 反重力）**：
+   - **`orca/claude`**
+   - **`orca/codex`**
+   - **`orca/antigravity`**
+3. **全局 CLI（可选）**：
+   - **Claude Code CLI (`claude`)**：`npm install -g @anthropic-ai/claude-code`
+   - **Codex CLI (`codex`)**：`npm install -g @openai/codex`
 
-### 第 2.5 步：Orca 托管运行时高速下载 / 离线导入（解决 Orca 内下载慢）
-Orca 内置下载 `claude`、`codex`、`antigravity` 运行时通常较慢。**不要裸拷文件**（Orca 严格校验 `.install-complete.json` 的 SHA-256 与文件字节数），统一使用 `scripts/install-orca-runtimes.*`：
+**【强制交互门禁】**：只要上述任意一项（尤其是 **`orca/claude`、`orca/codex`、`orca/antigravity`**）检测结果为「未安装」或「不完整」，**严禁静默跳过**，必须暂停并明确询问用户：
+> **「检测到当前电脑缺少以上工具（逐项列出），请确认需要我帮你安装哪几个？其中 Orca 内的 `claude` / `codex` / `antigravity` 可以由脚本走代理高速下载，也可以只输出官方直链给你用外部工具下载后再导入。」**
 
-- **仅列出当前系统的官方直链与目标目录**（方便用户用 IDM / 浏览器 / 迅雷等外部工具下载）：
+仅在用户明确回复哪些要装、哪些跳过后，才继续执行安装和下一步。
+
+> **注意**：写入客户端配置或运行时前，建议先确认对应客户端已关闭，避免客户端退出时把刚写入的配置覆盖回旧状态。
+
+### 第 2.5 步：按用户确认安装 Orca 托管运行时（高速下载 / 离线导入）
+对用户在第 2 步确认需要安装的 Orca 运行时（`claude`、`codex`、`antigravity`），**不要裸拷文件**（Orca 严格校验 `.install-complete.json` 的 SHA-256 与文件字节数），统一使用 `scripts/install-orca-runtimes.*`：
+
+- **自动走代理高速下载（检测到 `aria2c` 自动 8 线程，否则 `curl` 断点续传）并自动生成 `.install-complete.json`**：
+  - Windows：`.\scripts\install-orca-runtimes.ps1 -Agent all`（或按用户选择分别跑 `-Agent claude` / `-Agent codex` / `-Agent antigravity`）
+  - macOS / Linux：`./scripts/install-orca-runtimes.sh --agent all`（或单个 `--agent claude` / `codex` / `antigravity`）
+- **仅列出当前系统的官方直链与目标目录**（若用户选择用 IDM / 浏览器 / 迅雷等外部工具下载）：
   - Windows：`.\scripts\install-orca-runtimes.ps1 -ShowUrls`
   - macOS / Linux：`./scripts/install-orca-runtimes.sh --show-urls`
-- **自动走代理高速下载（检测到 `aria2c` 自动 8 线程，否则 `curl` 断点续传）并自动生成 `.install-complete.json`**：
-  - Windows：`.\scripts\install-orca-runtimes.ps1 -Agent all`（或单个 `-Agent claude` / `codex` / `antigravity`）
-  - macOS / Linux：`./scripts/install-orca-runtimes.sh --agent all`
 - **外部工具下好后的离线导入**（自动解压、校验并生成 `.install-complete.json`）：
-  - Windows：`.\scripts\install-orca-runtimes.ps1 -Agent antigravity -LocalFile "<已下载文件路径>"`
-  - macOS / Linux：`./scripts/install-orca-runtimes.sh --agent antigravity --local-file "<已下载文件路径>"`
+  - Windows：`.\scripts\install-orca-runtimes.ps1 -Agent <claude|codex|antigravity> -LocalFile "<已下载文件路径>"`
+  - macOS / Linux：`./scripts/install-orca-runtimes.sh --agent <claude|codex|antigravity> --local-file "<已下载文件路径>"`
 
 ### 第 3 步：运行统一映射与配置脚本
 1. **先做 Dry-Run 演练**，把将要创建的链接、合并的配置和生成的启动器展示给用户：
