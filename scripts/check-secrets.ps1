@@ -22,20 +22,36 @@ $forbiddenNames = @(
 )
 $forbiddenExts = @('.db', '.sqlite', '.enc', '.key', '.pem', '.p12', '.pyc', '.pyo')
 
-$allFiles = Get-ChildItem -Path $ProfileRoot -Recurse -File -Force |
-  Where-Object {
-    $_.FullName -notmatch '[\\/]\.git[\\/]' -and
-    $_.FullName -notmatch '[\\/]memorysearch[\\/]projects[\\/]' -and
-    $_.FullName -notmatch '[\\/]memorysearch[\\/]PROJECTS\.md$' -and $_.FullName -notmatch '[\\/]skills[\\/]remotion-' -and $_.FullName -notmatch '[\\/]proxy\.local\.json$'
-  }
+$hasGitRepo = (Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $ProfileRoot '.git'))
 
-# 0. Guard against force-added local project memories in git index
-if (Get-Command git -ErrorAction SilentlyContinue) {
-  $trackedMem = git -C $ProfileRoot ls-files -- "memorysearch/PROJECTS.md" "memorysearch/projects/*" "skills/remotion-*" "proxy.local.json" 2>$null |
-    Where-Object { $_ -and ($_ -ne 'memorysearch/projects/.keep') }
-  foreach ($tm in $trackedMem) {
-    $issues.Add("[FORBIDDEN TRACKED MEMORY] $tm (must stay gitignored)")
+# 0. Guard against force-added gitignored files (memories, video skills, backups, proxy.local.json)
+if ($hasGitRepo) {
+  $trackedIgnored = @(git -C $ProfileRoot -c core.quotepath=false ls-files -i --exclude-standard --cached 2>$null |
+    Where-Object { $_ -and ($_ -ne 'memorysearch/projects/.keep') })
+  foreach ($ti in $trackedIgnored) {
+    $issues.Add("[FORBIDDEN TRACKED IGNORED] $ti (must stay gitignored)")
   }
+}
+
+# Build scan list from git (tracked + non-ignored untracked) so .gitignore is the single source of truth
+if ($hasGitRepo) {
+  $relPaths = @(git -C $ProfileRoot -c core.quotepath=false ls-files -co --exclude-standard 2>$null | Where-Object { $_ })
+  $allFiles = @(foreach ($rp in $relPaths) {
+    $full = Join-Path $ProfileRoot ($rp -replace '/', '\')
+    if (Test-Path -LiteralPath $full -PathType Leaf) {
+      Get-Item -LiteralPath $full -Force
+    }
+  })
+} else {
+  $allFiles = @(Get-ChildItem -Path $ProfileRoot -Recurse -File -Force |
+    Where-Object {
+      $_.FullName -notmatch '[\\/]\.git[\\/]' -and
+      $_.FullName -notmatch '[\\/]memorysearch[\\/]projects[\\/]' -and
+      $_.FullName -notmatch '[\\/]memorysearch[\\/]PROJECTS\.md$' -and
+      $_.FullName -notmatch '[\\/]skills-backups[\\/]' -and
+      $_.FullName -notmatch '[\\/]skills[\\/]remotion-' -and
+      $_.FullName -notmatch '[\\/]proxy\.local\.json$'
+    })
 }
 
 foreach ($f in $allFiles) {

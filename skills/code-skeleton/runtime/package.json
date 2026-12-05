@@ -1,0 +1,70 @@
+{
+  "name": "tokless",
+  "version": "0.5.6",
+  "description": "Token optimizer, AST codebase skeletonizer, symbol slicer, optional PreToolUse blind-read guard, and cache/MCP/custom-agent billing auditor for AI coding agents.",
+  "license": "MIT",
+  "main": "./index.js",
+  "bin": {
+    "tokless": "./bin/tokless.js",
+    "repo-skeleton": "./tools/repo-skeleton/cli.js",
+    "agy-audit": "./tools/agy-audit/cli.js"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./skeleton": "./lib/skeleton.js",
+    "./audit": "./lib/audit.js",
+    "./read-guard": "./lib/read-guard.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "assets/",
+    "bin/",
+    "targets/",
+    "index.js",
+    "install.js",
+    "plugin.json",
+    "hooks.json",
+    "lib/",
+    "tools/",
+    "scripts/",
+    "rules/",
+    "skills/",
+    "agents/",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "install-plugin": "node ./install.js",
+    "uninstall-plugin": "node ./install.js --uninstall",
+    "audit": "node ./tools/agy-audit/cli.js",
+    "skeleton": "node ./tools/repo-skeleton/cli.js",
+    "bump": "node ./scripts/bump-version.js",
+    "version": "node ./scripts/bump-version.js --sync-from-pkg && git add plugin.json",
+    "test": "node ./tests/run-all.js",
+    "prepublishOnly": "npm test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daoif/tokless.git"
+  },
+  "homepage": "https://github.com/daoif/tokless#readme",
+  "bugs": {
+    "url": "https://github.com/daoif/tokless/issues"
+  },
+  "keywords": [
+    "ai-coding",
+    "token-optimizer",
+    "code-skeleton",
+    "ast-skeleton",
+    "antigravity",
+    "claude-code",
+    "codex",
+    "pretooluse",
+    "prompt-caching",
+    "mcp"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

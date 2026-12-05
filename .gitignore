@@ -55,8 +55,28 @@ memorysearch/projects/*
 !memorysearch/projects/.keep
 memorysearch/**/.memsearch/milvus.db
 
-# --- Excluded Skills (local only, NEVER COMMIT) ---
+# --- Excluded Skills: Video / Motion / Rendering (local only, NEVER COMMIT) ---
 skills/remotion-*
+skills/hyperframes
+skills/hyperframes-*
+skills/openmotion
+skills/openmotion-*
+skills/gsap-*
+skills/*-render
+skills/*-video*
+skills/*-motion*
+skills/claude-typer
+skills/colorize
+skills/disney-animation-rule-skill
+skills/figma
+skills/media-use
+skills/perspective-illusion
+skills/pixel2motion
+skills/slideshow
+skills/style-sampling
+
+# --- Local Skill Update Backups (NEVER COMMIT) ---
+skills-backups/
 
 # --- Machine-Specific Local Proxy Override (NEVER COMMIT) ---
 proxy.local.json
